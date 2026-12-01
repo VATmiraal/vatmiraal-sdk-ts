@@ -1,36 +1,46 @@
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { isError, type SafePromise } from 'result-interface';
 import {
 	ApiError,
 	VatmiraalClient,
 	ping,
-	fetchSchema,
-	fetchTransactionTypes,
-	fetchPartyTypes,
-	fetchTransportBy,
 	fetchCountries,
+	fetchPartyStatuses,
+	fetchTransportBy,
+	fetchRoles,
+	fetchDocumentKinds,
+	fetchFilings,
+	fetchRegimes,
+	fetchStandings,
+	fetchIcs,
+	fetchEnergyStatuses,
+	fetchQualifications,
+	fetchDeductionKinds,
+	fetchIntervatCodes,
+	fetchObjects,
+	fetchObject,
+	fetchObjectsByCategory,
+	fetchObjectsByProperty,
 	fetchCategories,
-	fetchObjectProperties,
-	fetchPartyProperties,
+	fetchProperties,
+	fetchZoneCountries,
+	fetchZones,
+	fetchTransactionTypes,
 	analyzeTaxGrid,
 	validateVat,
 	fetchVatTemplates,
 	fetchVatTemplate,
-	inferObject,
 	fetchPricing,
 	fetchPricingContract,
 	fetchPricingHeimdallDefinition,
-	parseInvoice,
-	parseInvoiceAsync,
-	isParseInvoiceResponse,
 	fetchCarDeductabilityMethods,
-	fetchCarDeductabilityTypes,
-	fetchCarDeductabilitySchemasByType,
+	fetchCarDeductabilityRegimes,
+	fetchCarDeductabilitySchemasByRegime,
 	fetchCarDeductabilitySchema,
 	computeCarDeductability,
-	type TaxGridAnalysisRequest
+	fetchVocabulary,
+	determination,
+	type ClientTransaction
 } from '../../index';
 
 const BASE_URL = process.env.VATMIRAAL_E2E_URL ?? 'http://localhost:8468';
@@ -50,17 +60,15 @@ async function ok<T>(label: string, promise: SafePromise<T, Error>): Promise<T> 
 	return res.value;
 }
 
-const transaction: TaxGridAnalysisRequest = {
-	transaction: {
-		taxable_point: '2026-03-29',
-		type: 'delivery',
-		taxable_amount: 100,
-		vat_amount: 21,
-		supplier: { type: 'company', vat_number: 'BE0123', country: 'belgium', properties: [] },
-		receiver: { type: 'company', vat_number: 'FR0456', country: 'france', properties: [] },
-		object: { type: 'physical_good', properties: [] }
-	},
-	perspective: 'supplier'
+// A laptop carries no required properties in the KB, so a minimal object is valid.
+const transaction: ClientTransaction = {
+	taxable_date: '2026-03-29',
+	taxable_amount: 100,
+	vat_amount: 21,
+	supplier: { vat_id: 'BE0123', status: 'company', seat: 'belgium' },
+	receiver: { vat_id: 'FR0456', status: 'company', seat: 'france' },
+	object: { type: 'laptop', properties: [] },
+	operation: { kind: 'delivery', place: 'belgium' }
 };
 
 describe('SDK against the live backend', () => {
@@ -68,20 +76,60 @@ describe('SDK against the live backend', () => {
 		expect(await ok('ping', ping(client))).toBe(true);
 	});
 
-	it('fetches the whole schema and each vocabulary', async () => {
-		await ok('fetchSchema', fetchSchema(client));
-		await ok('fetchTransactionTypes', fetchTransactionTypes(client));
-		await ok('fetchPartyTypes', fetchPartyTypes(client));
-		await ok('fetchTransportBy', fetchTransportBy(client));
+	it('fetches every enum vocabulary', async () => {
 		await ok('fetchCountries', fetchCountries(client));
-		await ok('fetchCategories', fetchCategories(client));
-		await ok('fetchObjectProperties', fetchObjectProperties(client));
-		await ok('fetchPartyProperties', fetchPartyProperties(client));
+		await ok('fetchPartyStatuses', fetchPartyStatuses(client));
+		await ok('fetchTransportBy', fetchTransportBy(client));
+		await ok('fetchRoles', fetchRoles(client));
+		await ok('fetchDocumentKinds', fetchDocumentKinds(client));
+		await ok('fetchFilings', fetchFilings(client));
+		await ok('fetchRegimes', fetchRegimes(client));
+		await ok('fetchStandings', fetchStandings(client));
+		await ok('fetchIcs', fetchIcs(client));
+		await ok('fetchEnergyStatuses', fetchEnergyStatuses(client));
+		await ok('fetchQualifications', fetchQualifications(client));
+		await ok('fetchDeductionKinds', fetchDeductionKinds(client));
+		await ok('fetchIntervatCodes', fetchIntervatCodes(client));
 	});
 
-	it('analyses a transaction into tax grids', async () => {
-		const result = await ok('analyzeTaxGrid', analyzeTaxGrid(client, transaction));
-		expect(result.status === 'consistent' || result.status === 'inconsistent').toBe(true);
+	it('fetches the object vocabulary and zones', async () => {
+		const objects = await ok('fetchObjects', fetchObjects(client));
+		expect(objects.length).toBeGreaterThan(0);
+		await ok('fetchObject', fetchObject(client, objects[0]!.value));
+		const categories = await ok('fetchCategories', fetchCategories(client));
+		expect(categories.length).toBeGreaterThan(0);
+		await ok('fetchObjectsByCategory', fetchObjectsByCategory(client, categories[0]!));
+		const properties = await ok('fetchProperties', fetchProperties(client));
+		expect(properties.length).toBeGreaterThan(0);
+		// /property/{name} only indexes properties attached to an object, so pick one from a record.
+		const attached = objects.flatMap((o) => o.properties.flat())[0];
+		if (attached) {
+			await ok('fetchObjectsByProperty', fetchObjectsByProperty(client, attached.name));
+		}
+		const zones = await ok('fetchZones', fetchZones(client));
+		await ok('fetchZoneCountries', fetchZoneCountries(client, zones[0]!.zone));
+	});
+
+	it('fetches the transaction types', async () => {
+		const kinds = await ok('fetchTransactionTypes', fetchTransactionTypes(client));
+		expect(kinds.length).toBeGreaterThan(0);
+	});
+
+	it('streams a determination into solutions', async () => {
+		const stream = await ok('analyzeTaxGrid', analyzeTaxGrid(client, { transaction }));
+		let count = 0;
+		for await (const _solution of stream) {
+			count += 1;
+			if (count > 100) {
+				break;
+			}
+		}
+	});
+
+	it('validates a request against the live vocabulary with the safe factory', async () => {
+		const vocabulary = await ok('fetchVocabulary', fetchVocabulary(client));
+		const safe = determination({ transaction }, vocabulary);
+		expect(isError(safe)).toBe(false);
 	});
 
 	it('validates a VAT number and fetches templates', async () => {
@@ -91,10 +139,6 @@ describe('SDK against the live backend', () => {
 		);
 		await ok('fetchVatTemplates', fetchVatTemplates(client));
 		await ok('fetchVatTemplate', fetchVatTemplate(client, 'belgium'));
-	});
-
-	it('infers candidate objects from a description', async () => {
-		await ok('inferObject', inferObject(client, 'consulting services'));
 	});
 
 	it('fetches the pricing numbers and the contract and definition PDFs', async () => {
@@ -117,41 +161,21 @@ describe('SDK against the live backend', () => {
 		}
 	});
 
-	// Invoice extraction can escalate to vision (several LLM calls), so it gets a longer ceiling.
-	it('parses an uploaded PDF invoice', async () => {
-		const pdf = await readFile(fileURLToPath(new URL('./fixtures/invoice.pdf', import.meta.url)));
-		const reading = await ok('parseInvoice', parseInvoice(client, pdf));
-		expect(isParseInvoiceResponse(reading)).toBe(true);
-	}, 600_000);
-
-	it('parses an uploaded PDF invoice as an async job', async () => {
-		const pdf = await readFile(fileURLToPath(new URL('./fixtures/invoice.pdf', import.meta.url)));
-		const reading = await ok('parseInvoiceAsync', parseInvoiceAsync(client, pdf));
-		expect(isParseInvoiceResponse(reading)).toBe(true);
-	}, 600_000);
-
-	it('lists car deductability schemas and computes a trip-records deduction', async () => {
-		const types = await ok('fetchCarDeductabilityTypes', fetchCarDeductabilityTypes(client));
-		expect(types.length).toBeGreaterThan(0);
+	it('lists car deductability schemas and computes a deduction', async () => {
+		const regimes = await ok('fetchCarDeductabilityRegimes', fetchCarDeductabilityRegimes(client));
+		expect(regimes.length).toBeGreaterThan(0);
 		await ok('fetchCarDeductabilityMethods', fetchCarDeductabilityMethods(client));
-		await ok(
-			'fetchCarDeductabilitySchemasByType',
-			fetchCarDeductabilitySchemasByType(client, 'light_truck')
+		const regime = regimes[0]!.value;
+		const schemas = await ok(
+			'fetchCarDeductabilitySchemasByRegime',
+			fetchCarDeductabilitySchemasByRegime(client, regime)
 		);
+		const method = Object.keys(schemas)[0]!;
+		await ok('fetchCarDeductabilitySchema', fetchCarDeductabilitySchema(client, regime, method));
 		await ok(
-			'fetchCarDeductabilitySchema',
-			fetchCarDeductabilitySchema(client, 'light_truck', 'trip_records')
-		);
-
-		const results = await ok(
 			'computeCarDeductability',
-			computeCarDeductability(client, {
-				type: 'light_truck',
-				method: 'trip_records',
-				args: { business_km: 8000, total_km: 10000 }
-			})
+			computeCarDeductability(client, { regime, method: { kind: method } })
 		);
-		expect(results.length).toBeGreaterThan(0);
 	});
 });
 
@@ -187,8 +211,7 @@ describe('OpenAPI completeness', () => {
 			expect(specRoutes.has(route), `SDK route missing from the API: ${route}`).toBe(true);
 		}
 
-		// Every route the API exposes must be either wrapped by the SDK or consciously excluded,
-		// so a new backend route without SDK support is caught.
+		// Every route the API exposes must be either wrapped by the SDK or consciously excluded.
 		const uncovered = [...specRoutes].filter((r) => !SDK_ROUTES.has(r) && !NOT_WRAPPED.has(r));
 		expect(uncovered, `API routes the SDK does not cover: ${uncovered.join(', ')}`).toEqual([]);
 	});

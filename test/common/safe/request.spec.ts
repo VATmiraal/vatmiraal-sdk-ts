@@ -1,51 +1,37 @@
 import { describe, it, expect } from 'vitest';
-import 'result-interface/vitest';
-import {
-	taxGridAnalysisRequest,
-	isSafeTaxGridAnalysisRequest,
-	validateTaxGridAnalysisRequest
-} from '../../../lib/common/safe/request';
-import type { ValidationError } from '../../../lib/common/safe/errors';
-import { schema, validRequest } from './fixtures';
+import { isError } from 'result-interface';
+import { determination, isSafeDetermination } from '../../../lib/common/safe/request';
+import type { ReqDetermination } from '../../../lib/analysis/tax-grid-input-types';
+import { validRequest, VOCABULARY } from './fixtures';
 
-describe(taxGridAnalysisRequest.name, () => {
-	it('returns the validated request when valid', () => {
-		const input = validRequest();
-		expect(taxGridAnalysisRequest(input, schema)).toBeResult(input);
+describe(determination.name, () => {
+	it('accepts a valid request', () => {
+		expect(isError(determination(validRequest(), VOCABULARY))).toBe(false);
 	});
-
-	it('reports nested failures with a dotted path and checks the perspective', () => {
-		const input = validRequest();
-		input.transaction.supplier.country = 'atlantis';
-		input.perspective = 'auditor' as typeof input.perspective;
-
-		expect(taxGridAnalysisRequest(input, schema)).toBeError([
-			{ path: 'transaction.supplier.country', message: 'must be a known country' },
-			{ path: 'perspective', message: "must be 'supplier' or 'receiver'" }
-		]);
+	it('accepts a request without a mode', () => {
+		const req = validRequest();
+		delete req.mode;
+		expect(isError(determination(req, VOCABULARY))).toBe(false);
+	});
+	it('rejects an unknown mode', () => {
+		const req = { ...validRequest(), mode: 'nope' } as unknown as ReqDetermination;
+		expect(isError(determination(req, VOCABULARY))).toBe(true);
+	});
+	it('rejects an invalid transaction', () => {
+		const req = validRequest();
+		req.transaction.taxable_date = 'x';
+		expect(isError(determination(req, VOCABULARY))).toBe(true);
 	});
 });
 
-describe(validateTaxGridAnalysisRequest.name, () => {
-	it('prefixes failures with the given path when nested', () => {
-		const input = validRequest();
-		input.perspective = 'auditor' as typeof input.perspective;
-		const errors: ValidationError[] = [];
-
-		validateTaxGridAnalysisRequest(input, schema, 'request', errors);
-
-		expect(errors).toContainEqual({
-			path: 'request.perspective',
-			message: "must be 'supplier' or 'receiver'"
-		});
-	});
-});
-
-describe(isSafeTaxGridAnalysisRequest.name, () => {
-	it('narrows valid requests and rejects invalid ones', () => {
-		expect(isSafeTaxGridAnalysisRequest(validRequest(), schema)).toBe(true);
-		const bad = validRequest();
-		bad.perspective = 'auditor' as typeof bad.perspective;
-		expect(isSafeTaxGridAnalysisRequest(bad, schema)).toBe(false);
+describe(isSafeDetermination.name, () => {
+	it('narrows a valid request and rejects an invalid one', () => {
+		expect(isSafeDetermination(validRequest(), VOCABULARY)).toBe(true);
+		expect(
+			isSafeDetermination(
+				{ ...validRequest(), mode: 'nope' } as unknown as ReqDetermination,
+				VOCABULARY
+			)
+		).toBe(false);
 	});
 });

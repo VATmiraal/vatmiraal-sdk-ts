@@ -1,47 +1,105 @@
-import type { TaxGridAnalysisRequest } from '../../../lib/analysis/tax-grid-input-types';
-import type { VatSchema } from '../../../lib/schema/schema-types';
+import type { Vocabulary } from '../../../lib/common/safe/vocabulary';
+import type { ReqDetermination } from '../../../lib/analysis/tax-grid-input-types';
+import type { ObjectRecord } from '../../../lib/object/object-types';
+import type { TransactionTypeSchema } from '../../../lib/transaction-type/transaction-type-types';
 
-/** A minimal but complete schema the `safe` factories can validate against. */
-export const schema: VatSchema = {
-	transactionTypes: ['service'],
-	partyTypes: ['company'],
-	transportBy: ['transport_by_seller'],
-	countries: ['belgium', 'france'],
-	categories: [
-		{
-			value: 'general_service',
-			label: 'General service',
-			broad_category: { value: 'services', label: 'Services' },
-			transaction_types: ['service'],
-			description: 'A general service.',
-			properties: []
-		}
-	],
-	objectProperties: [],
-	partyProperties: []
+const labels = { nl: '', fr: '', en: '' };
+
+/** A car object whose record carries one of each property-domain kind, for property validation. */
+export const CAR: ObjectRecord = {
+	value: 'car',
+	description: labels,
+	categories: ['vehicle'],
+	transaction_types: ['delivery'],
+	properties: [
+		[
+			{
+				name: 'engine_power_w',
+				domain: { kind: 'int', min: 0, max: 1000000 },
+				description: labels
+			},
+			{
+				name: 'fuel',
+				domain: { kind: 'enum', type: 'fuel_type', values: ['diesel', 'petrol'] },
+				description: labels
+			},
+			{ name: 'origin', domain: { kind: 'country' }, description: labels },
+			{ name: 'leased', domain: { kind: 'boolean' }, description: labels }
+		]
+	]
 };
 
-/** A fresh, fully-valid request against {@link schema} on every call. */
-export function validRequest(): TaxGridAnalysisRequest {
+export const TX_SCHEMAS: TransactionTypeSchema[] = [
+	{
+		kind: 'delivery',
+		takes_place: true,
+		takes_from_to: false,
+		place_optional: false,
+		for_resale: true,
+		reasons: []
+	},
+	{
+		kind: 'delivery_transport',
+		takes_place: false,
+		takes_from_to: true,
+		place_optional: false,
+		for_resale: false,
+		reasons: []
+	},
+	{
+		kind: 'service',
+		takes_place: false,
+		takes_from_to: false,
+		place_optional: false,
+		for_resale: false,
+		reasons: []
+	},
+	{
+		kind: 'out_of_scope',
+		takes_place: false,
+		takes_from_to: false,
+		place_optional: false,
+		for_resale: false,
+		reasons: [{ reason: 'private_expense', article: null }]
+	}
+];
+
+/** A minimal but complete vocabulary the `safe` factories can validate against. */
+export const VOCABULARY: Vocabulary = {
+	countries: ['belgium', 'france'],
+	partyStatuses: ['company', 'individual'],
+	filings: ['monthly', 'quarterly'],
+	regimes: ['none', 'franchise'],
+	ics: ['ic_supplier'],
+	standings: ['active', 'bankrupt'],
+	intervatCodes: ['AM', 'BK'],
+	qualifications: ['exporter'],
+	energyStatuses: ['solar'],
+	deductionKinds: ['none', 'full', 'mixed', 'partial'],
+	roles: ['supplier', 'receiver'],
+	documentKinds: ['invoice', 'credit_note'],
+	transportBy: ['by_seller', 'by_buyer'],
+	transactionTypes: TX_SCHEMAS,
+	outOfScopeReasons: ['private_expense'],
+	objects: [CAR]
+};
+
+/** A fresh, fully-valid request against {@link VOCABULARY} on every call. */
+export function validRequest(): ReqDetermination {
 	return {
+		mode: 'vies',
 		transaction: {
-			taxable_point: '2026-01-01',
-			type: 'service',
+			taxable_date: '2026-01-01',
 			taxable_amount: 100,
 			vat_amount: 21,
-			supplier: { type: 'company', country: 'belgium', properties: [] },
-			receiver: { type: 'company', country: 'france', properties: [] },
-			object: {
-				type: 'general_service',
-				properties: [],
-				transport: {
-					from: 'belgium',
-					to: 'france',
-					by: 'transport_by_seller',
-					proof_of_transport: true
-				}
-			}
-		},
-		perspective: 'supplier'
+			supplier: { vat_id: 'BE0123', status: 'company', seat: 'belgium' },
+			receiver: { vat_id: 'FR0456', status: 'company', seat: 'france' },
+			declarant: 'supplier',
+			object: { type: 'car', properties: [{ type: 'origin', value: 'belgium' }] },
+			operation: { kind: 'delivery', place: 'belgium', for_resale: false },
+			document_kind: 'invoice',
+			private_use: 10,
+			transport: { by: 'by_seller', proof_of_transport: true }
+		}
 	};
 }

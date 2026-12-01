@@ -1,6 +1,6 @@
 {
 	"name": "@vatmiraal/vatmiraal-sdk",
-	"version": "0.4.0",
+	"version": "1.0.0",
 	"description": "TypeScript and JavaScript client SDK for the VATmiraal API.",
 	"author": "VATmiraal BV",
 	"license": "Apache-2.0",

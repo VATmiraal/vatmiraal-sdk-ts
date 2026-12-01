@@ -25,5 +25,8 @@
 		"noUnusedLocals": false,
 		"noUnusedParameters": false,
 		"noPropertyAccessFromIndexSignature": false
-	}
+	},
+	// Frozen until the backend re-adds the LLM routes: kept in the tree but not type-checked,
+	// exported, or tested. See lib/inference and lib/invoice.
+	"exclude": ["lib/inference", "lib/invoice", "test/inference", "test/invoice"]
 }

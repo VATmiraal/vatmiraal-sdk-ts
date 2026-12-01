@@ -16,6 +16,33 @@ export function mustBeOneOf<T extends string>(
 	}
 }
 
+/**
+ * Append an error at `name[i]` for each element of `values` that is not one of `allowed`.
+ * `describe` names the expected set for the message.
+ */
+export function mustBeEachOneOf<T extends string>(
+	values: readonly T[],
+	name: string,
+	allowed: readonly T[],
+	describe: string,
+	errors: ValidationError[]
+): void {
+	values.forEach((value, i) => mustBeOneOf(value, `${name}[${i}]`, allowed, describe, errors));
+}
+
+/** Append an error at `name` unless `value` is an integer within the inclusive `[min, max]` range. */
+export function mustBeIntInRange(
+	value: number,
+	name: string,
+	min: number,
+	max: number,
+	errors: ValidationError[]
+): void {
+	if (!Number.isInteger(value) || value < min || value > max) {
+		errors.push({ path: name, message: `must be an integer between ${min} and ${max}` });
+	}
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Append an error at `name` unless `value` is a `YYYY-MM-DD` date string. */

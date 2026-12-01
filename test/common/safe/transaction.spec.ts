@@ -1,35 +1,49 @@
 import { describe, it, expect } from 'vitest';
-import 'result-interface/vitest';
-import { transaction, isSafeTransaction } from '../../../lib/common/safe/transaction';
-import { schema, validRequest } from './fixtures';
+import { isError } from 'result-interface';
+import { clientTransaction, isSafeClientTransaction } from '../../../lib/common/safe/transaction';
+import { validRequest, VOCABULARY } from './fixtures';
 
-const valid = () => validRequest().transaction;
+const tx = () => validRequest().transaction;
 
-describe(transaction.name, () => {
-	it('returns the validated transaction when valid', () => {
-		const input = valid();
-		expect(transaction(input, schema)).toBeResult(input);
+describe(clientTransaction.name, () => {
+	it('accepts a full valid transaction', () => {
+		expect(isError(clientTransaction(tx(), VOCABULARY))).toBe(false);
 	});
-	it('reports the taxable point, amounts and type failures', () => {
-		const input = {
-			...valid(),
-			taxable_point: '01/01/2026',
-			type: 'barter',
-			taxable_amount: -1,
-			vat_amount: -2
-		};
-		expect(transaction(input, schema)).toBeError([
-			{ path: 'taxable_point', message: 'must be a date in YYYY-MM-DD format' },
-			{ path: 'type', message: 'must be a known transaction type' },
-			{ path: 'taxable_amount', message: 'must be a number >= 0' },
-			{ path: 'vat_amount', message: 'must be a number >= 0' }
-		]);
+	it('accepts a minimal transaction', () => {
+		expect(
+			isError(
+				clientTransaction(
+					{ supplier: { vat_id: '' }, receiver: { vat_id: '' }, object: { properties: [] } },
+					VOCABULARY
+				)
+			)
+		).toBe(false);
+	});
+	it('rejects each malformed field', () => {
+		expect(isError(clientTransaction({ ...tx(), taxable_date: 'x' }, VOCABULARY))).toBe(true);
+		expect(isError(clientTransaction({ ...tx(), taxable_amount: -1 }, VOCABULARY))).toBe(true);
+		expect(isError(clientTransaction({ ...tx(), vat_amount: -1 }, VOCABULARY))).toBe(true);
+		expect(isError(clientTransaction({ ...tx(), declarant: 'nope' }, VOCABULARY))).toBe(true);
+		expect(isError(clientTransaction({ ...tx(), document_kind: 'nope' }, VOCABULARY))).toBe(true);
+		expect(isError(clientTransaction({ ...tx(), private_use: 150 }, VOCABULARY))).toBe(true);
+		expect(
+			isError(clientTransaction({ ...tx(), supplier: { vat_id: '', status: 'nope' } }, VOCABULARY))
+		).toBe(true);
+		expect(
+			isError(clientTransaction({ ...tx(), object: { type: 'nope', properties: [] } }, VOCABULARY))
+		).toBe(true);
+		expect(isError(clientTransaction({ ...tx(), operation: { kind: 'nope' } }, VOCABULARY))).toBe(
+			true
+		);
+		expect(isError(clientTransaction({ ...tx(), transport: { by: 'nope' } }, VOCABULARY))).toBe(
+			true
+		);
 	});
 });
 
-describe(isSafeTransaction.name, () => {
-	it('narrows valid transactions and rejects invalid ones', () => {
-		expect(isSafeTransaction(valid(), schema)).toBe(true);
-		expect(isSafeTransaction({ ...valid(), taxable_amount: -1 }, schema)).toBe(false);
+describe(isSafeClientTransaction.name, () => {
+	it('narrows a valid transaction and rejects an invalid one', () => {
+		expect(isSafeClientTransaction(tx(), VOCABULARY)).toBe(true);
+		expect(isSafeClientTransaction({ ...tx(), taxable_date: 'x' }, VOCABULARY)).toBe(false);
 	});
 });

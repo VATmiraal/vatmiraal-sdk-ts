@@ -1,32 +1,22 @@
-import { isRecord } from '../common/guards';
-import { isLegalReference } from '../analysis';
+import { isRecord, isReference, isStringArray } from '../common/guards';
 import type {
-	CarDeductabilityArg,
+	CarDeductability,
+	CarDeductabilityResponse,
 	CarDeductabilitySchema,
 	CarDeductabilityValue,
-	DeductabilityResult
+	DeductionMethod
 } from './car-deductability-types';
 
-function isNumberOrNull(value: unknown): value is number | null {
-	return value === null || typeof value === 'number';
-}
-
-export function isCarDeductabilityArg(value: unknown): value is CarDeductabilityArg {
-	return (
-		isRecord(value) &&
-		typeof value.name === 'string' &&
-		isNumberOrNull(value.lower_bound) &&
-		isNumberOrNull(value.upper_bound)
-	);
+function isOptionalNumber(value: unknown): value is number | undefined {
+	return value === undefined || typeof value === 'number';
 }
 
 export function isCarDeductabilitySchema(value: unknown): value is CarDeductabilitySchema {
 	return (
 		isRecord(value) &&
-		typeof value.type === 'string' &&
+		typeof value.regime === 'string' &&
 		typeof value.method === 'string' &&
-		Array.isArray(value.args) &&
-		value.args.every(isCarDeductabilityArg)
+		isStringArray(value.inputs)
 	);
 }
 
@@ -40,20 +30,32 @@ export function isCarDeductabilitySchemaMap(
 	return isRecord(value) && Object.values(value).every(isCarDeductabilitySchema);
 }
 
-export function isDeductabilityResult(value: unknown): value is DeductabilityResult {
-	if (!isRecord(value)) {
-		return false;
-	}
-	if (value.not_applicable === true) {
-		return true;
-	}
+export function isDeductionMethod(value: unknown): value is DeductionMethod {
 	return (
-		value.not_applicable === false &&
-		typeof value.percentage === 'number' &&
-		isLegalReference(value.legal_reference)
+		isRecord(value) &&
+		typeof value.kind === 'string' &&
+		isOptionalNumber(value.home_work_km) &&
+		isOptionalNumber(value.total_km) &&
+		isOptionalNumber(value.days_in_use) &&
+		isOptionalNumber(value.business_km)
 	);
 }
 
-export function isDeductabilityResultArray(value: unknown): value is DeductabilityResult[] {
-	return Array.isArray(value) && value.every(isDeductabilityResult);
+export function isCarDeductability(value: unknown): value is CarDeductability {
+	return (
+		isRecord(value) &&
+		typeof value.regime === 'string' &&
+		isDeductionMethod(value.method) &&
+		typeof value.percentage === 'number' &&
+		isReference(value.reference)
+	);
+}
+
+export function isCarDeductabilityResponse(value: unknown): value is CarDeductabilityResponse {
+	return (
+		isRecord(value) &&
+		Array.isArray(value.results) &&
+		value.results.every(isCarDeductability) &&
+		typeof value.not_applicable === 'boolean'
+	);
 }

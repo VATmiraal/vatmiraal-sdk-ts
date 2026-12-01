@@ -1,40 +1,43 @@
 import { error, result, type Result } from 'result-interface';
-import type { Transport } from '../../analysis/tax-grid-input-types';
-import type { VatSchema } from '../../schema/schema-types';
+import type { TransportInfo } from '../../analysis/tax-grid-input-types';
+import type { Vocabulary } from './vocabulary';
 import type { ValidationError } from './errors';
 import { asSafe, type DeepReadonly, type Safe } from './safe';
 import { mustBeOneOf } from './check';
 import { scoped } from './path';
 
-/** Validate a transport against the schema; returns the validated transport or the failures. */
+/** The `by` marker for no transport; valid on its own though it is not a transport-by value. */
+const NONE = 'none';
+
+/** Validate transport against the vocabulary; returns the validated transport or the failures. */
 export function transport(
-	input: Transport,
-	schema: VatSchema
-): Result<Safe<Transport>, ValidationError[]> {
+	input: TransportInfo,
+	vocabulary: Vocabulary
+): Result<Safe<TransportInfo>, ValidationError[]> {
 	const errors: ValidationError[] = [];
-	validateTransport(input, schema, '', errors);
+	validateTransport(input, vocabulary, '', errors);
 	return errors.length > 0 ? error(errors) : result(asSafe(input));
 }
 
-/** A boolean-guard form of {@link transport}; narrows `input` to `Safe<Transport>`. */
+/** A boolean-guard form of {@link transport}; narrows `input` to `Safe<TransportInfo>`. */
 export function isSafeTransport(
-	input: DeepReadonly<Transport>,
-	schema: VatSchema
-): input is Safe<Transport> {
+	input: DeepReadonly<TransportInfo>,
+	vocabulary: Vocabulary
+): input is Safe<TransportInfo> {
 	const errors: ValidationError[] = [];
-	validateTransport(input, schema, '', errors);
+	validateTransport(input, vocabulary, '', errors);
 	return errors.length === 0;
 }
 
-/** Append a transport's failures to `errors` under `path` (used when nested in a request). */
+/** Append transport's failures to `errors` under `path` (used when nested in a transaction). */
 export function validateTransport(
-	input: DeepReadonly<Transport>,
-	schema: VatSchema,
+	input: DeepReadonly<TransportInfo>,
+	vocabulary: Vocabulary,
 	path: string,
 	errors: ValidationError[]
 ): void {
 	const at = scoped(path);
-	mustBeOneOf(input.from, at('from'), schema.countries, 'a known country', errors);
-	mustBeOneOf(input.to, at('to'), schema.countries, 'a known country', errors);
-	mustBeOneOf(input.by, at('by'), schema.transportBy, 'a known transport method', errors);
+	if (input.by !== undefined && input.by !== NONE) {
+		mustBeOneOf(input.by, at('by'), vocabulary.transportBy, 'a known transport method', errors);
+	}
 }
