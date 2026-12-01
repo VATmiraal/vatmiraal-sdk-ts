@@ -1,27 +1,55 @@
 export { analyzeTaxGrid } from './analyze';
 export type {
-	AnalysisObject,
-	AnalysisProperty,
-	Party,
-	Perspective,
-	TaxGridAnalysisRequest,
-	Transport,
-	VatmiraalAnalysisInput
+	ClientObject,
+	ClientParty,
+	ClientTransaction,
+	Deduction,
+	DeterminationMode,
+	DirectParty,
+	IntervatParty,
+	ObjectProperty,
+	Operation,
+	PartyExtras,
+	ReqDetermination,
+	TransportInfo
 } from './tax-grid-input-types';
 export type {
+	Debtor,
+	Deductibility,
+	Denial,
+	DenialCondition,
+	DeterminationError,
+	DeterminedSolution,
+	Exemption,
+	Grid,
+	ImportTreatment,
+	InvalidSolution,
 	Justification,
-	JustificationContext,
-	JustificationParty,
-	LegalReference,
-	TaxGridAnalysisResponse,
-	TaxGridResult,
-	Warning
+	Obligation,
+	PlaceOfSupply,
+	Rate,
+	RateReference,
+	Solution,
+	TransactionKind,
+	Truncation
 } from './tax-grid-output-types';
 export {
+	isDebtor,
+	isDeductibility,
+	isDenial,
+	isDenialCondition,
+	isDeterminationError,
+	isDeterminedSolution,
+	isExemption,
+	isGrid,
+	isImportTreatment,
+	isInvalidSolution,
 	isJustification,
-	isJustificationContext,
-	isLegalReference,
-	isTaxGridAnalysisResponse,
-	isTaxGridResult,
-	isWarning
+	isObligation,
+	isPlaceOfSupply,
+	isRate,
+	isRateReference,
+	isSolution,
+	isTransactionKind,
+	isTruncation
 } from './tax-grid-output-guards';

@@ -1,11 +1,25 @@
 export type {
+	CarRegime,
 	Country,
 	Currency,
+	DeductionKind,
+	DocumentKind,
+	EnergyStatus,
+	Filing,
+	Ic,
+	IntervatCode,
 	ObjectType,
-	PartyType,
+	OutOfScopeReason,
+	PartyStatus,
+	Qualification,
+	Regime,
+	Role,
+	Standing,
 	TransactionType,
-	TransportBy
+	TransportBy,
+	Zone
 } from './domain-types';
 export type { Confidence, FieldMeta, Metadata } from './metadata-types';
-export { isRecord, isStringArray } from './guards';
+export type { Labels, Reference } from './reference-types';
+export { isLabels, isRecord, isReference, isStringArray } from './guards';
 export * from './safe';

@@ -1,19 +1,19 @@
 import type { SafePromise } from 'result-interface';
 import type { Client } from '../client/types';
 import { requestJson } from '../client/json';
+import type { CarRegime } from '../common/domain-types';
 import type {
 	CarDeductabilityMethod,
 	CarDeductabilityRequest,
+	CarDeductabilityResponse,
 	CarDeductabilitySchema,
-	CarDeductabilityType,
-	CarDeductabilityValue,
-	DeductabilityResult
+	CarDeductabilityValue
 } from './car-deductability-types';
 import {
+	isCarDeductabilityResponse,
 	isCarDeductabilitySchema,
 	isCarDeductabilitySchemaMap,
-	isCarDeductabilityValueArray,
-	isDeductabilityResultArray
+	isCarDeductabilityValueArray
 } from './car-deductability-guards';
 
 /** Fetch the deductability methods the rules recognise. */
@@ -23,7 +23,7 @@ export function fetchCarDeductabilityMethods(
 	return requestJson(client, '/deductability/car/schema/method', isCarDeductabilityValueArray);
 }
 
-/** Fetch each vehicle type's schema for a method, keyed by type. */
+/** Fetch each regime's schema for a method, keyed by regime. */
 export function fetchCarDeductabilitySchemasByMethod(
 	client: Client,
 	method: CarDeductabilityMethod
@@ -35,44 +35,44 @@ export function fetchCarDeductabilitySchemasByMethod(
 	);
 }
 
-/** Fetch the vehicle types the rules recognise. */
-export function fetchCarDeductabilityTypes(
+/** Fetch the vehicle regimes the rules recognise. */
+export function fetchCarDeductabilityRegimes(
 	client: Client
 ): SafePromise<CarDeductabilityValue[], Error> {
-	return requestJson(client, '/deductability/car/schema/type', isCarDeductabilityValueArray);
+	return requestJson(client, '/deductability/car/schema/regime', isCarDeductabilityValueArray);
 }
 
-/** Fetch each method's schema for a vehicle type, keyed by method. */
-export function fetchCarDeductabilitySchemasByType(
+/** Fetch each method's schema for a regime, keyed by method. */
+export function fetchCarDeductabilitySchemasByRegime(
 	client: Client,
-	type: CarDeductabilityType
+	regime: CarRegime
 ): SafePromise<Record<string, CarDeductabilitySchema>, Error> {
 	return requestJson(
 		client,
-		`/deductability/car/schema/type/${encodeURIComponent(type)}`,
+		`/deductability/car/schema/regime/${encodeURIComponent(regime)}`,
 		isCarDeductabilitySchemaMap
 	);
 }
 
-/** Fetch the schema for a single vehicle type and method. */
+/** Fetch the schema for a single regime and method. */
 export function fetchCarDeductabilitySchema(
 	client: Client,
-	type: CarDeductabilityType,
+	regime: CarRegime,
 	method: CarDeductabilityMethod
 ): SafePromise<CarDeductabilitySchema, Error> {
 	return requestJson(
 		client,
-		`/deductability/car/schema/${encodeURIComponent(type)}/${encodeURIComponent(method)}`,
+		`/deductability/car/schema/${encodeURIComponent(regime)}/${encodeURIComponent(method)}`,
 		isCarDeductabilitySchema
 	);
 }
 
-/** Compute a vehicle's deductability for a type, method, and its integer arguments. */
+/** Compute a vehicle's deductability for a regime, method, and the method's integer inputs. */
 export function computeCarDeductability(
 	client: Client,
 	input: CarDeductabilityRequest
-): SafePromise<DeductabilityResult[], Error> {
-	return requestJson(client, '/deductability/car', isDeductabilityResultArray, {
+): SafePromise<CarDeductabilityResponse, Error> {
+	return requestJson(client, '/deductability/car', isCarDeductabilityResponse, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 		body: JSON.stringify(input)

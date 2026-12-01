@@ -1,91 +1,85 @@
-import type { AnalysisProperty } from '../../analysis/tax-grid-input-types';
-import type { PropertyArg, PropertySpec, VatSchema } from '../../schema/schema-types';
+import type { ObjectProperty } from '../../analysis/tax-grid-input-types';
+import type { ObjectRecord, PropertyDomain } from '../../object/object-types';
+import type { Vocabulary } from './vocabulary';
 import type { ValidationError } from './errors';
 import type { DeepReadonly } from './safe';
 
-/**
- * Validate `props` against their `specs`, appending failures under `path`. Each property must
- * name a known spec, carry the right number of arguments, and satisfy each argument's domain.
- */
-export function validateProperties(
-	props: DeepReadonly<AnalysisProperty[]>,
-	specs: PropertySpec[],
-	schema: VatSchema,
-	path: string,
-	errors: ValidationError[]
-): void {
-	for (const [i, prop] of props.entries()) {
-		const at = `${path}[${i}]`;
-		const spec = specs.find((s) => s.value === prop.type);
-		if (spec === undefined) {
-			errors.push({ path: `${at}.type`, message: `unknown property '${prop.type}'` });
-			continue;
-		}
-		if (prop.args.length !== spec.args.length) {
-			errors.push({
-				path: `${at}.args`,
-				message: `expected ${spec.args.length} argument(s), got ${prop.args.length}`
-			});
-			continue;
-		}
-		for (const [j, argSpec] of spec.args.entries()) {
-			validateArg(prop.args[j], argSpec, schema, `${at}.args[${j}]`, errors);
+/** Build a lookup from property name to its domain across all of a record's constraint sets. */
+function propertyDomains(record: ObjectRecord): Map<string, PropertyDomain> {
+	const domains = new Map<string, PropertyDomain>();
+	for (const set of record.properties) {
+		for (const spec of set) {
+			domains.set(spec.name, spec.domain);
 		}
 	}
+	return domains;
 }
 
-/** A domain that accepts a value from a fixed set (`oneof`, `country`, ...). */
-interface Membership {
-	values: readonly string[];
-	describe: string;
-}
-
-/** The allowed set for a membership domain, or `undefined` for a non-membership domain. */
-function membership(spec: PropertyArg, schema: VatSchema): Membership | undefined {
-	switch (spec.domain) {
-		case 'oneof':
-			return { values: spec.values ?? [], describe: `one of: ${(spec.values ?? []).join(', ')}` };
-		case 'country':
-			return { values: schema.countries, describe: 'a known country' };
-		default:
-			return undefined;
-	}
-}
-
-/** Append a failure at `path` unless `value` satisfies its argument `spec`. */
-function validateArg(
+/** Append a failure at `path` unless `value` satisfies `domain`: an integer within bounds, a
+ * boolean, a known country, or one of an enum domain's values. */
+function validateDomain(
 	value: unknown,
-	spec: PropertyArg,
-	schema: VatSchema,
+	domain: PropertyDomain,
+	vocabulary: Vocabulary,
 	path: string,
 	errors: ValidationError[]
 ): void {
-	const set = membership(spec, schema);
-	if (set !== undefined) {
-		if (!(typeof value === 'string' && set.values.includes(value))) {
-			errors.push({ path, message: `must be ${set.describe}` });
-		}
-		return;
-	}
-	switch (spec.domain) {
+	switch (domain.kind) {
 		case 'int':
 			if (typeof value !== 'number' || !Number.isInteger(value)) {
 				errors.push({ path, message: 'must be an integer' });
-			} else if (spec.min != null && value < spec.min) {
-				errors.push({ path, message: `must be >= ${spec.min}` });
-			} else if (spec.max != null && value > spec.max) {
-				errors.push({ path, message: `must be <= ${spec.max}` });
+			} else if (domain.min !== undefined && value < domain.min) {
+				errors.push({ path, message: `must be >= ${domain.min}` });
+			} else if (domain.max !== undefined && value > domain.max) {
+				errors.push({ path, message: `must be <= ${domain.max}` });
 			}
 			return;
-		case 'rate':
-			if (!(typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100)) {
-				errors.push({ path, message: 'must be an integer rate between 0 and 100' });
+		case 'boolean':
+			if (typeof value !== 'boolean') {
+				errors.push({ path, message: 'must be a boolean' });
 			}
 			return;
-		default:
-			// `atom`, `type_name`, and any other free-form domain accept a string.
-			if (typeof value !== 'string') {
-				errors.push({ path, message: 'must be a string' });
+		case 'country':
+			if (typeof value !== 'string' || !vocabulary.countries.includes(value)) {
+				errors.push({ path, message: 'must be a known country' });
+			}
+			return;
+		case 'enum':
+			if (typeof value !== 'string' || !domain.values.includes(value)) {
+				errors.push({ path, message: `must be one of: ${domain.values.join(', ')}` });
 			}
 	}
+}
+
+/**
+ * Validate an object's `properties` against its `record`, appending failures under `path`. Each
+ * property must be one the object type accepts, must not repeat, and its value must satisfy the
+ * property's domain.
+ */
+export function validateObjectProperties(
+	properties: DeepReadonly<ObjectProperty[]>,
+	record: ObjectRecord,
+	vocabulary: Vocabulary,
+	path: string,
+	errors: ValidationError[]
+): void {
+	const domains = propertyDomains(record);
+	const seen = new Set<string>();
+	properties.forEach((prop, i) => {
+		const at = `${path}[${i}]`;
+		const domain = domains.get(prop.type);
+		if (domain === undefined) {
+			errors.push({
+				path: `${at}.type`,
+				message: `object type '${record.value}' does not accept property '${prop.type}'`
+			});
+			return;
+		}
+		if (seen.has(prop.type)) {
+			errors.push({ path: `${at}.type`, message: `duplicate property '${prop.type}'` });
+			return;
+		}
+		seen.add(prop.type);
+		validateDomain(prop.value, domain, vocabulary, `${at}.value`, errors);
+	});
 }

@@ -1,89 +1,90 @@
 import { describe, it, expect } from 'vitest';
 import {
-	isCarDeductabilityArg,
+	isCarDeductability,
+	isCarDeductabilityResponse,
 	isCarDeductabilitySchema,
 	isCarDeductabilitySchemaMap,
 	isCarDeductabilityValueArray,
-	isDeductabilityResult,
-	isDeductabilityResultArray
+	isDeductionMethod
 } from '../../lib/car-deductability/car-deductability-guards';
 
-const arg = { name: 'home_work_km', lower_bound: 0, upper_bound: null };
-const schema = { type: 'car', method: 'semi_flat_rate', args: [arg] };
-const legalRef = {
-	article: '11',
-	paragraph: '8',
-	section: '4',
-	subsection: 'D.c',
-	book: 'btw_commentaar',
-	comment: 'Recht op aftrek, 01.09.2025'
+const reference = {
+	article: '45',
+	paragraph: '2',
+	section: 'n/a',
+	subsection: 'n/a',
+	book: 'wbtw',
+	note: 'none'
 };
-const applicable = { not_applicable: false, percentage: 35, legal_reference: legalRef };
-const notApplicable = { not_applicable: true };
-
-describe(isCarDeductabilityArg.name, () => {
-	it('accepts an arg with numeric and null bounds', () => {
-		expect(isCarDeductabilityArg(arg)).toBe(true);
-		expect(isCarDeductabilityArg({ name: 'x', lower_bound: 1, upper_bound: 365 })).toBe(true);
-	});
-	it('rejects on each malformed field', () => {
-		expect(isCarDeductabilityArg(null)).toBe(false);
-		expect(isCarDeductabilityArg({ ...arg, name: 1 })).toBe(false);
-		expect(isCarDeductabilityArg({ ...arg, lower_bound: 'x' })).toBe(false);
-		expect(isCarDeductabilityArg({ ...arg, upper_bound: 'x' })).toBe(false);
-	});
-});
+const schema = { regime: 'own', method: 'trip_records', inputs: ['business_km', 'total_km'] };
+const method = { kind: 'trip_records', business_km: 8000, total_km: 10000 };
+const outcome = { regime: 'own', method, percentage: 80, reference };
+const response = { results: [outcome], not_applicable: false };
 
 describe(isCarDeductabilitySchema.name, () => {
 	it('accepts a well-formed schema', () => {
 		expect(isCarDeductabilitySchema(schema)).toBe(true);
-		expect(isCarDeductabilitySchema({ type: 'car', method: 'flat_rate', args: [] })).toBe(true);
 	});
-	it('rejects on each malformed field', () => {
+	it('rejects non-records and each malformed field', () => {
 		expect(isCarDeductabilitySchema(null)).toBe(false);
-		expect(isCarDeductabilitySchema({ ...schema, type: 1 })).toBe(false);
+		expect(isCarDeductabilitySchema({ ...schema, regime: 1 })).toBe(false);
 		expect(isCarDeductabilitySchema({ ...schema, method: 1 })).toBe(false);
-		expect(isCarDeductabilitySchema({ ...schema, args: 'nope' })).toBe(false);
-		expect(isCarDeductabilitySchema({ ...schema, args: [{}] })).toBe(false);
+		expect(isCarDeductabilitySchema({ ...schema, inputs: [1] })).toBe(false);
 	});
 });
 
 describe(isCarDeductabilityValueArray.name, () => {
-	it('accepts an array of value refs and rejects others', () => {
-		expect(isCarDeductabilityValueArray([{ value: 'flat_rate' }, { value: 'car' }])).toBe(true);
-		expect(isCarDeductabilityValueArray([])).toBe(true);
+	it('accepts an array of value records and rejects a bad element', () => {
+		expect(isCarDeductabilityValueArray([{ value: 'own' }])).toBe(true);
 		expect(isCarDeductabilityValueArray([{ value: 1 }])).toBe(false);
 		expect(isCarDeductabilityValueArray('nope')).toBe(false);
 	});
 });
 
 describe(isCarDeductabilitySchemaMap.name, () => {
-	it('accepts a record of schemas keyed by any string', () => {
-		expect(isCarDeductabilitySchemaMap({ car: schema, light_truck: schema })).toBe(true);
-		expect(isCarDeductabilitySchemaMap({})).toBe(true);
-	});
-	it('rejects non-records and malformed values', () => {
+	it('accepts a map of schemas and rejects a bad entry', () => {
+		expect(isCarDeductabilitySchemaMap({ trip_records: schema })).toBe(true);
+		expect(isCarDeductabilitySchemaMap({ trip_records: {} })).toBe(false);
 		expect(isCarDeductabilitySchemaMap(null)).toBe(false);
-		expect(isCarDeductabilitySchemaMap({ car: {} })).toBe(false);
 	});
 });
 
-describe(isDeductabilityResult.name, () => {
-	it('accepts both discriminated shapes', () => {
-		expect(isDeductabilityResult(applicable)).toBe(true);
-		expect(isDeductabilityResult(notApplicable)).toBe(true);
+describe(isDeductionMethod.name, () => {
+	it('accepts a kind with optional integer inputs', () => {
+		expect(isDeductionMethod({ kind: 'flat_rate' })).toBe(true);
+		expect(isDeductionMethod(method)).toBe(true);
 	});
-	it('rejects malformed or mixed shapes', () => {
-		expect(isDeductabilityResult(null)).toBe(false);
-		expect(isDeductabilityResult({ not_applicable: false })).toBe(false);
-		expect(isDeductabilityResult({ ...applicable, percentage: 'x' })).toBe(false);
-		expect(isDeductabilityResult({ ...applicable, legal_reference: {} })).toBe(false);
+	it('rejects non-records and each malformed field', () => {
+		expect(isDeductionMethod(null)).toBe(false);
+		expect(isDeductionMethod({ kind: 1 })).toBe(false);
+		expect(isDeductionMethod({ ...method, home_work_km: 'x' })).toBe(false);
+		expect(isDeductionMethod({ ...method, total_km: 'x' })).toBe(false);
+		expect(isDeductionMethod({ ...method, days_in_use: 'x' })).toBe(false);
+		expect(isDeductionMethod({ ...method, business_km: 'x' })).toBe(false);
 	});
 });
 
-describe(isDeductabilityResultArray.name, () => {
-	it('accepts arrays of results and rejects others', () => {
-		expect(isDeductabilityResultArray([applicable, notApplicable])).toBe(true);
-		expect(isDeductabilityResultArray([{}])).toBe(false);
+describe(isCarDeductability.name, () => {
+	it('accepts a well-formed outcome', () => {
+		expect(isCarDeductability(outcome)).toBe(true);
+	});
+	it('rejects non-records and each malformed field', () => {
+		expect(isCarDeductability(null)).toBe(false);
+		expect(isCarDeductability({ ...outcome, regime: 1 })).toBe(false);
+		expect(isCarDeductability({ ...outcome, method: {} })).toBe(false);
+		expect(isCarDeductability({ ...outcome, percentage: '80' })).toBe(false);
+		expect(isCarDeductability({ ...outcome, reference: {} })).toBe(false);
+	});
+});
+
+describe(isCarDeductabilityResponse.name, () => {
+	it('accepts a well-formed response', () => {
+		expect(isCarDeductabilityResponse(response)).toBe(true);
+	});
+	it('rejects non-records and each malformed field', () => {
+		expect(isCarDeductabilityResponse(null)).toBe(false);
+		expect(isCarDeductabilityResponse({ ...response, results: 'nope' })).toBe(false);
+		expect(isCarDeductabilityResponse({ ...response, results: [{}] })).toBe(false);
+		expect(isCarDeductabilityResponse({ ...response, not_applicable: 'no' })).toBe(false);
 	});
 });
