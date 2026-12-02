@@ -39,6 +39,32 @@ describe(clientTransaction.name, () => {
 			true
 		);
 	});
+	it('rejects a from/to kind with no transport block', () => {
+		const t = tx();
+		t.operation = { kind: 'delivery_transport', from: 'belgium', to: 'france' };
+		delete t.transport;
+		expect(isError(clientTransaction(t, VOCABULARY))).toBe(true);
+	});
+	it('accepts a from/to kind whose transport omits the carrier', () => {
+		expect(
+			isError(
+				clientTransaction(
+					{
+						...tx(),
+						operation: { kind: 'delivery_transport', from: 'belgium', to: 'france' },
+						transport: { proof_of_transport: true }
+					},
+					VOCABULARY
+				)
+			)
+		).toBe(false);
+	});
+	it('accepts a place-kind with no transport block', () => {
+		const t = tx();
+		t.operation = { kind: 'delivery', place: 'belgium' };
+		delete t.transport;
+		expect(isError(clientTransaction(t, VOCABULARY))).toBe(false);
+	});
 });
 
 describe(isSafeClientTransaction.name, () => {

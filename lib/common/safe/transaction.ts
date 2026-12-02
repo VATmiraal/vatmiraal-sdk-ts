@@ -54,7 +54,15 @@ export function validateClientTransaction(
 	}
 	validateClientObject(input.object, vocabulary, at('object'), errors);
 	if (input.operation !== undefined) {
-		validateOperation(input.operation, vocabulary, at('operation'), errors);
+		const op = input.operation;
+		validateOperation(op, vocabulary, at('operation'), errors);
+		const schema = vocabulary.transactionTypes.find((kind) => kind.kind === op.kind);
+		if (schema?.takes_from_to === true && input.transport === undefined) {
+			errors.push({
+				path: at('transport'),
+				message: `operation '${op.kind}' requires a transport block`
+			});
+		}
 	}
 	if (input.document_kind !== undefined) {
 		mustBeOneOf(
