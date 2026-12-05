@@ -2,7 +2,7 @@
 Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun test` instead of `jest` or `vitest`
+- This repo runs tests on vitest, not the `bun test` runner — see Testing below
 - Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
 - Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
 - Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
@@ -21,10 +21,12 @@ Default to using Bun instead of Node.js.
 
 ## Testing
 
-Use `bun test` to run tests.
+This repo uses vitest, not the `bun test` runner. Run the suite with `bun run test`
+(`vitest run --coverage`). The native `bun test` runner does not implement parts of the
+vitest API (e.g. `vi.stubGlobal`) that the specs rely on, so it will report false failures.
 
-```ts#index.test.ts
-import { test, expect } from "bun:test";
+```ts#index.spec.ts
+import { test, expect, vi } from "vitest";
 
 test("hello world", () => {
   expect(1).toBe(1);

@@ -11,6 +11,7 @@ const labels = { nl: 'n', fr: 'f', en: 'e' };
 const spec = { name: 'power', domain: { kind: 'int', min: 0, max: 10 }, description: labels };
 const record = {
 	value: 'car',
+	label: labels,
 	description: labels,
 	categories: ['vehicle'],
 	transaction_types: ['delivery'],
@@ -62,6 +63,7 @@ describe(isObjectRecord.name, () => {
 	it('rejects non-records and each malformed field', () => {
 		expect(isObjectRecord(null)).toBe(false);
 		expect(isObjectRecord({ ...record, value: 1 })).toBe(false);
+		expect(isObjectRecord({ ...record, label: { nl: 'n' } })).toBe(false);
 		expect(isObjectRecord({ ...record, description: { nl: 'n' } })).toBe(false);
 		expect(isObjectRecord({ ...record, categories: [1] })).toBe(false);
 		expect(isObjectRecord({ ...record, transaction_types: [1] })).toBe(false);

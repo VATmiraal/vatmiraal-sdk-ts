@@ -38,6 +38,7 @@ export function isObjectRecord(value: unknown): value is ObjectRecord {
 	return (
 		isRecord(value) &&
 		typeof value.value === 'string' &&
+		isLabels(value.label) &&
 		isLabels(value.description) &&
 		isStringArray(value.categories) &&
 		isStringArray(value.transaction_types) &&

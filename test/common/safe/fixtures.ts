@@ -8,6 +8,7 @@ const labels = { nl: '', fr: '', en: '' };
 /** A car object whose record carries one of each property-domain kind, for property validation. */
 export const CAR: ObjectRecord = {
 	value: 'car',
+	label: labels,
 	description: labels,
 	categories: ['vehicle'],
 	transaction_types: ['delivery'],

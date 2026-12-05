@@ -21,6 +21,7 @@ export interface PropertySpec {
 /** A client object's full vocabulary entry; `properties` holds one list per constraint set. */
 export interface ObjectRecord {
 	value: string;
+	label: Labels;
 	description: Labels;
 	categories: string[];
 	transaction_types: TransactionType[];

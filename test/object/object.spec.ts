@@ -15,6 +15,7 @@ const labels = { nl: 'n', fr: 'f', en: 'e' };
 const spec = { name: 'power', domain: { kind: 'int', min: 0, max: 10 }, description: labels };
 const record = {
 	value: 'car',
+	label: labels,
 	description: labels,
 	categories: ['vehicle'],
 	transaction_types: ['delivery'],
