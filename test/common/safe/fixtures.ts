@@ -75,7 +75,12 @@ export const VOCABULARY: Vocabulary = {
 	intervatCodes: ['AM', 'BK'],
 	qualifications: ['exporter'],
 	energyStatuses: ['solar'],
-	deductionKinds: ['none', 'full', 'mixed', 'partial'],
+	deductionKinds: [
+		{ kind: 'none', proportion: null },
+		{ kind: 'full', proportion: null },
+		{ kind: 'mixed', proportion: null },
+		{ kind: 'partial', proportion: { min: 1, max: 99 } }
+	],
 	roles: ['supplier', 'receiver'],
 	documentKinds: ['invoice', 'credit_note'],
 	transportBy: ['by_seller', 'by_buyer'],

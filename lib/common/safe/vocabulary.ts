@@ -2,7 +2,6 @@ import { result, isError, type SafePromise } from 'result-interface';
 import type { Client } from '../../client/types';
 import type {
 	Country,
-	DeductionKind,
 	DocumentKind,
 	EnergyStatus,
 	Filing,
@@ -16,6 +15,7 @@ import type {
 	Standing,
 	TransportBy
 } from '../domain-types';
+import type { DeductionKindShape } from '../../enums/enums-types';
 import type { ObjectRecord } from '../../object/object-types';
 import type { TransactionTypeSchema } from '../../transaction-type/transaction-type-types';
 import { fetchCountries } from '../../country/country';
@@ -51,7 +51,7 @@ export interface Vocabulary {
 	intervatCodes: IntervatCode[];
 	qualifications: Qualification[];
 	energyStatuses: EnergyStatus[];
-	deductionKinds: DeductionKind[];
+	deductionKinds: DeductionKindShape[];
 	roles: Role[];
 	documentKinds: DocumentKind[];
 	transportBy: TransportBy[];

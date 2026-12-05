@@ -1,12 +1,13 @@
 import { isRecord, isStringArray } from '../common/guards';
-import type { AnalysisProperty } from '../analysis/tax-grid-input-types';
+import type { ObjectProperty } from '../analysis/tax-grid-input-types';
 import type { FieldMeta, Metadata } from '../common/metadata-types';
+import { CONFIDENCES } from '../common/metadata-types';
 import type { Candidate, InferenceResult, RawProperty } from './inference-types';
 
 function isFieldMeta(value: unknown): value is FieldMeta {
 	return (
 		isRecord(value) &&
-		(value.confidence === 'high' || value.confidence === 'medium' || value.confidence === 'low') &&
+		(CONFIDENCES as readonly string[]).includes(value.confidence as string) &&
 		typeof value.comment === 'string'
 	);
 }
@@ -22,8 +23,14 @@ function isArgs(value: unknown): value is (string | number | boolean)[] {
 	);
 }
 
-function isAnalysisProperty(value: unknown): value is AnalysisProperty {
-	return isRecord(value) && typeof value.type === 'string' && isArgs(value.args);
+function isObjectProperty(value: unknown): value is ObjectProperty {
+	return (
+		isRecord(value) &&
+		typeof value.type === 'string' &&
+		(typeof value.value === 'string' ||
+			typeof value.value === 'number' ||
+			typeof value.value === 'boolean')
+	);
 }
 
 function isRawProperty(value: unknown): value is RawProperty {
@@ -40,7 +47,7 @@ function isCandidate(value: unknown): value is Candidate {
 		(value.type === null || typeof value.type === 'string') &&
 		isStringArray(value.transaction_types) &&
 		Array.isArray(value.properties) &&
-		value.properties.every(isAnalysisProperty) &&
+		value.properties.every(isObjectProperty) &&
 		isStringArray(value.missing_properties) &&
 		Array.isArray(value.extra) &&
 		value.extra.every(isRawProperty) &&

@@ -2,8 +2,9 @@ import type { SafePromise } from 'result-interface';
 import type { Client } from '../client/types';
 import { requestJson } from '../client/json';
 import { isStringArray } from '../common/guards';
+import type { DeductionKindShape } from './enums-types';
+import { isDeductionKindShapeArray } from './enums-guards';
 import type {
-	DeductionKind,
 	DocumentKind,
 	EnergyStatus,
 	Filing,
@@ -67,9 +68,9 @@ export function fetchQualifications(client: Client): SafePromise<Qualification[]
 	return requestJson(client, '/qualification', isStringArray);
 }
 
-/** Fetch the deduction ratios that can apply to a transaction. */
-export function fetchDeductionKinds(client: Client): SafePromise<DeductionKind[], Error> {
-	return requestJson(client, '/deduction-kind', isStringArray);
+/** Fetch the deduction kinds and, for the partial kind, the proportion range it accepts. */
+export function fetchDeductionKinds(client: Client): SafePromise<DeductionKindShape[], Error> {
+	return requestJson(client, '/deduction', isDeductionKindShapeArray);
 }
 
 /** Fetch the Intervat codes a party can be filed under. */

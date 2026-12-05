@@ -1,4 +1,4 @@
-import type { AnalysisProperty } from '../analysis/tax-grid-input-types';
+import type { ObjectProperty } from '../analysis/tax-grid-input-types';
 import type { ObjectType, TransactionType } from '../common/domain-types';
 import type { Metadata } from '../common/metadata-types';
 
@@ -21,7 +21,7 @@ export interface Candidate {
 	/** Transaction types the inferred type is compatible with. */
 	transaction_types: TransactionType[];
 	/** Recognised properties found in the description. */
-	properties: AnalysisProperty[];
+	properties: ObjectProperty[];
 	/** Required properties of the type not stated in the description. */
 	missing_properties: string[];
 	/** Attributes found that are not known properties of the type. */

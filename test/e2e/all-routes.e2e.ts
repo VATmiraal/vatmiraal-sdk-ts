@@ -27,6 +27,9 @@ import {
 	fetchZones,
 	fetchTransactionTypes,
 	analyzeTaxGrid,
+	auditTaxGrid,
+	inferObject,
+	parseInvoiceAsync,
 	validateVat,
 	fetchVatTemplates,
 	fetchVatTemplate,
@@ -130,6 +133,29 @@ describe('SDK against the live backend', () => {
 		const vocabulary = await ok('fetchVocabulary', fetchVocabulary(client));
 		const safe = determination({ transaction }, vocabulary);
 		expect(isError(safe)).toBe(false);
+	});
+
+	it('streams an audit of declared grids', async () => {
+		const stream = await ok(
+			'auditTaxGrid',
+			auditTaxGrid(client, { transaction, grids: [{ grid: '00', amount: 100 }] })
+		);
+		let count = 0;
+		for await (const _line of stream) {
+			count += 1;
+			if (count > 100) {
+				break;
+			}
+		}
+	});
+
+	it('infers an object from a description', async () => {
+		await ok('inferObject', inferObject(client, 'a laptop sold to a company'));
+	});
+
+	it('parses an invoice PDF asynchronously', async () => {
+		const pdf = await Bun.file(`${import.meta.dir}/fixtures/invoice.pdf`).bytes();
+		await ok('parseInvoiceAsync', parseInvoiceAsync(client, pdf));
 	});
 
 	it('validates a VAT number and fetches templates', async () => {

@@ -139,3 +139,7 @@ export type Solution = DeterminedSolution | InvalidSolution;
 export interface Truncation {
 	truncated: true;
 }
+
+export interface StreamError {
+	error: string;
+}

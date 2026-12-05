@@ -14,7 +14,7 @@ const ENUM_PATHS = [
 	'/intervat-code',
 	'/qualification',
 	'/energy-status',
-	'/deduction-kind',
+	'/deduction',
 	'/role',
 	'/document-kind',
 	'/transport-by'
@@ -36,6 +36,10 @@ function vocabClient(failPath?: string, schemas = TX_SCHEMAS): Client {
 			}
 			if (path === '/transaction-type') {
 				return Promise.resolve(result(new Response(JSON.stringify(schemas))));
+			}
+			if (path === '/deduction') {
+				const shapes = [{ kind: 'partial', proportion: { min: 1, max: 99 } }];
+				return Promise.resolve(result(new Response(JSON.stringify(shapes))));
 			}
 			if (path === '/country') {
 				const belgium = {

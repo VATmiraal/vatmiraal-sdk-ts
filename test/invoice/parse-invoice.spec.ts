@@ -42,13 +42,26 @@ const INVOICE = {
 	document: {
 		invoice_number: 'INV-1',
 		vendor_name: 'Acme',
+		supplier_address: 'Rue 1',
+		receiver_address: 'Rue 2',
 		issue_date: '2026-01-01',
 		due_date: null,
 		currency: 'EUR',
 		subtotal: 100,
 		total: 121,
 		line_items: {
-			t1: [{ description: 'widget', quantity: 1, unit_price: 100, amount: 100, vat_rate: 21 }]
+			t1: [
+				{
+					kind: 'supply',
+					description: 'widget',
+					amount: 100,
+					vat_rate: 21,
+					quantity: 1,
+					unit_price: 100,
+					chargeability_date: null,
+					metadata: meta('amount', 'line total')
+				}
+			]
 		},
 		extra: {},
 		metadata: meta('total', 'invoice total')

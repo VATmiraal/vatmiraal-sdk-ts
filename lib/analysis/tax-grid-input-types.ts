@@ -18,12 +18,16 @@ import type {
 } from '../common/domain-types';
 
 /** How VAT numbers are checked: `template` (format only) or `vies` (official registry). */
-export type DeterminationMode = 'template' | 'vies';
+export const DETERMINATION_MODES = ['template', 'vies'] as const;
+export type DeterminationMode = (typeof DETERMINATION_MODES)[number];
 
-/** A party's input-VAT deduction. `proportion` (1-99) is set only when `kind` is `partial`. */
+/**
+ * A party's input-VAT deduction. `proportion` is set only when `kind` is `partial`; give a number
+ * in the kind's advertised range to ground it, or `null`/omit it to let the engine determine it.
+ */
 export interface Deduction {
 	kind: DeductionKind;
-	proportion?: number;
+	proportion?: number | null;
 }
 
 /** The party fields an Intervat scheme code does not provide; shared by both party shapes. */
@@ -54,8 +58,20 @@ export interface IntervatParty extends PartyExtras {
 	code: IntervatCode;
 }
 
-/** A party in one of two shapes: field-by-field (direct) or by Intervat code. */
-export type ClientParty = DirectParty | IntervatParty;
+/** Which registries resolve a party from its VAT id: Intervat, the KBO, or both. */
+export const REGISTRY_FROMS = ['intervat', 'kbo', 'both'] as const;
+export type RegistryFrom = (typeof REGISTRY_FROMS)[number];
+
+/**
+ * A party resolved from its VAT id by registry lookup before analysis; `vat_id` must be present.
+ * Its status, filing, regime and the rest are filled from the chosen registries.
+ */
+export interface RegistryParty extends PartyExtras {
+	from_registry: RegistryFrom;
+}
+
+/** A party in one of three shapes: field-by-field (direct), by Intervat code, or registry-resolved. */
+export type ClientParty = DirectParty | IntervatParty | RegistryParty;
 
 /** A qualifier of an object: a property name and its single value. */
 export interface ObjectProperty {

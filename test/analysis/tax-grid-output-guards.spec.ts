@@ -16,6 +16,7 @@ import {
 	isRate,
 	isRateReference,
 	isSolution,
+	isStreamError,
 	isTransactionKind,
 	isTruncation
 } from '../../lib/analysis/tax-grid-output-guards';
@@ -314,5 +315,13 @@ describe(isTruncation.name, () => {
 		expect(isTruncation({ truncated: true })).toBe(true);
 		expect(isTruncation({ truncated: false })).toBe(false);
 		expect(isTruncation(null)).toBe(false);
+	});
+});
+
+describe(isStreamError.name, () => {
+	it('accepts a line with a string error and rejects anything else', () => {
+		expect(isStreamError({ error: 'boom' })).toBe(true);
+		expect(isStreamError({ error: 1 })).toBe(false);
+		expect(isStreamError(null)).toBe(false);
 	});
 });

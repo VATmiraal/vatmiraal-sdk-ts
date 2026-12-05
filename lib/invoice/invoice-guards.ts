@@ -1,16 +1,20 @@
 import { isRecord, isStringArray } from '../common/guards';
 import { isInferenceResult, isMetadata } from '../inference/inference-guards';
+import { EXTRACTION_MODES } from './invoice-types';
 import type {
+	AdjustmentLine,
 	Check,
 	Document,
 	ExtractedInvoice,
 	ExtractionInfo,
+	ExtractionMode,
 	InvoiceJob,
 	InvoiceMetadata,
 	InvoiceParty,
 	InvoiceTransport,
 	LineItem,
 	ParseInvoiceResponse,
+	SupplyLine,
 	Transaction,
 	Validation,
 	VatData
@@ -24,8 +28,8 @@ function isStringOrNull(value: unknown): value is string | null {
 	return value === null || typeof value === 'string';
 }
 
-function isExtractionMode(value: unknown): value is 'bbox-text' | 'vision' | 'vision-transcribe' {
-	return value === 'bbox-text' || value === 'vision' || value === 'vision-transcribe';
+function isExtractionMode(value: unknown): value is ExtractionMode {
+	return (EXTRACTION_MODES as readonly string[]).includes(value as string);
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {
@@ -42,15 +46,33 @@ export function isCheck(value: unknown): value is Check {
 	);
 }
 
-export function isLineItem(value: unknown): value is LineItem {
+function isSupplyLine(value: unknown): value is SupplyLine {
 	return (
 		isRecord(value) &&
+		value.kind === 'supply' &&
 		typeof value.description === 'string' &&
+		typeof value.amount === 'number' &&
+		isNumberOrNull(value.vat_rate) &&
 		isNumberOrNull(value.quantity) &&
 		isNumberOrNull(value.unit_price) &&
-		typeof value.amount === 'number' &&
-		isNumberOrNull(value.vat_rate)
+		isStringOrNull(value.chargeability_date) &&
+		isMetadata(value.metadata)
 	);
+}
+
+function isAdjustmentLine(value: unknown): value is AdjustmentLine {
+	return (
+		isRecord(value) &&
+		(value.kind === 'prepayment' || value.kind === 'discount') &&
+		typeof value.description === 'string' &&
+		typeof value.amount === 'number' &&
+		isNumberOrNull(value.vat_rate) &&
+		isMetadata(value.metadata)
+	);
+}
+
+export function isLineItem(value: unknown): value is LineItem {
+	return isSupplyLine(value) || isAdjustmentLine(value);
 }
 
 export function isInvoiceTransport(value: unknown): value is InvoiceTransport {
@@ -122,6 +144,8 @@ export function isDocument(value: unknown): value is Document {
 		isRecord(value) &&
 		isStringOrNull(value.invoice_number) &&
 		typeof value.vendor_name === 'string' &&
+		typeof value.supplier_address === 'string' &&
+		typeof value.receiver_address === 'string' &&
 		isStringOrNull(value.issue_date) &&
 		isStringOrNull(value.due_date) &&
 		isStringOrNull(value.currency) &&

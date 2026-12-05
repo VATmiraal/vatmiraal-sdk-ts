@@ -29,7 +29,6 @@ export function isSafeDeduction(
 	return errors.length === 0;
 }
 
-/** Append a deduction's failures to `errors` under `path` (used when nested in a party). */
 export function validateDeduction(
 	input: DeepReadonly<Deduction>,
 	vocabulary: Vocabulary,
@@ -37,14 +36,14 @@ export function validateDeduction(
 	errors: ValidationError[]
 ): void {
 	const at = scoped(path);
-	mustBeOneOf(input.kind, at('kind'), vocabulary.deductionKinds, 'a known deduction kind', errors);
+	const kinds = vocabulary.deductionKinds.map((shape) => shape.kind);
+	mustBeOneOf(input.kind, at('kind'), kinds, 'a known deduction kind', errors);
 	if (input.kind === PARTIAL) {
-		if (input.proportion === undefined) {
-			errors.push({ path: at('proportion'), message: 'a partial deduction requires a proportion' });
-		} else {
-			mustBeIntInRange(input.proportion, at('proportion'), 1, 99, errors);
+		const range = vocabulary.deductionKinds.find((shape) => shape.kind === PARTIAL)?.proportion;
+		if (typeof input.proportion === 'number' && range) {
+			mustBeIntInRange(input.proportion, at('proportion'), range.min, range.max, errors);
 		}
-	} else if (input.proportion !== undefined) {
+	} else if (typeof input.proportion === 'number') {
 		errors.push({
 			path: at('proportion'),
 			message: `a '${input.kind}' deduction must not carry a proportion`

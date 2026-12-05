@@ -1,4 +1,13 @@
 export { analyzeTaxGrid } from './analyze';
+export type { DeterminationLine } from './analyze';
+export type {
+	Intervat,
+	KboResult,
+	RegistryMetadata,
+	RegistryMetadataLine,
+	RegistrySource
+} from './registry-metadata-types';
+export { isRegistryMetadataLine } from './registry-metadata-guards';
 export type {
 	ClientObject,
 	ClientParty,
@@ -10,9 +19,12 @@ export type {
 	ObjectProperty,
 	Operation,
 	PartyExtras,
+	RegistryFrom,
+	RegistryParty,
 	ReqDetermination,
 	TransportInfo
 } from './tax-grid-input-types';
+export { DETERMINATION_MODES, REGISTRY_FROMS } from './tax-grid-input-types';
 export type {
 	Debtor,
 	Deductibility,
@@ -30,6 +42,7 @@ export type {
 	Rate,
 	RateReference,
 	Solution,
+	StreamError,
 	TransactionKind,
 	Truncation
 } from './tax-grid-output-types';
@@ -50,6 +63,7 @@ export {
 	isRate,
 	isRateReference,
 	isSolution,
+	isStreamError,
 	isTransactionKind,
 	isTruncation
 } from './tax-grid-output-guards';

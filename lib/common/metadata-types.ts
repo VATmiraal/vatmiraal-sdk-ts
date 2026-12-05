@@ -1,5 +1,6 @@
 /** Certainty of a field's reading. */
-export type Confidence = 'high' | 'medium' | 'low';
+export const CONFIDENCES = ['high', 'medium', 'low'] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
 
 /** One field's extraction confidence and the reasoning behind how it was read. */
 export interface FieldMeta {

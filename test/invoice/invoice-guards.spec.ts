@@ -17,7 +17,17 @@ import {
 
 const META = { f: { confidence: 'high', comment: 'c' } };
 const CHECK = { name: 'totals', passed: false, detail: 'x', fields: ['total'] };
-const LINE_ITEM = { description: 'w', quantity: 1, unit_price: 2, amount: 3, vat_rate: 21 };
+const LINE_ITEM = {
+	kind: 'supply',
+	description: 'w',
+	amount: 3,
+	vat_rate: 21,
+	quantity: 1,
+	unit_price: 2,
+	chargeability_date: null,
+	metadata: META
+};
+const ADJUSTMENT = { kind: 'discount', description: 'd', amount: -5, vat_rate: 21, metadata: META };
 const TRANSPORT = { from: 'belgium', to: 'france', by: 'seller' };
 const EXTRACTION = {
 	mode: 'vision',
@@ -40,6 +50,8 @@ const VAT_DATA = { supplier: PARTY, receiver: PARTY, transactions: { t1: TRANSAC
 const DOCUMENT = {
 	invoice_number: 'INV-1',
 	vendor_name: 'Acme',
+	supplier_address: 'Rue 1',
+	receiver_address: 'Rue 2',
 	issue_date: '2026-01-01',
 	due_date: null,
 	currency: 'EUR',
@@ -67,20 +79,33 @@ describe(isCheck.name, () => {
 });
 
 describe(isLineItem.name, () => {
-	it('accepts numeric and null optionals', () => {
+	it('accepts a supply line with numeric and null optionals', () => {
 		expect(isLineItem(LINE_ITEM)).toBe(true);
 		expect(isLineItem({ ...LINE_ITEM, quantity: null, unit_price: null, vat_rate: null })).toBe(
 			true
 		);
 	});
-	it('rejects malformed fields', () => {
+	it('accepts a prepayment or discount adjustment line', () => {
+		expect(isLineItem(ADJUSTMENT)).toBe(true);
+		expect(isLineItem({ ...ADJUSTMENT, kind: 'prepayment' })).toBe(true);
+	});
+	it('rejects an unknown kind and malformed fields', () => {
 		expect(isLineItem(null)).toBe(false);
+		expect(isLineItem({ ...LINE_ITEM, kind: 'nope' })).toBe(false);
 		rejectsEach(isLineItem, LINE_ITEM, [
 			{ description: 1 },
+			{ amount: null },
+			{ vat_rate: 'x' },
 			{ quantity: 'x' },
 			{ unit_price: 'x' },
+			{ chargeability_date: 1 },
+			{ metadata: 'x' }
+		]);
+		rejectsEach(isLineItem, ADJUSTMENT, [
+			{ description: 1 },
 			{ amount: null },
-			{ vat_rate: 'x' }
+			{ vat_rate: 'x' },
+			{ metadata: 'x' }
 		]);
 	});
 });
@@ -179,6 +204,8 @@ describe(isDocument.name, () => {
 		rejectsEach(isDocument, DOCUMENT, [
 			{ invoice_number: 1 },
 			{ vendor_name: 1 },
+			{ supplier_address: 1 },
+			{ receiver_address: 1 },
 			{ issue_date: 1 },
 			{ due_date: 1 },
 			{ currency: 1 },

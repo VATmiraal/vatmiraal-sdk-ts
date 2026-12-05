@@ -17,6 +17,7 @@ import type {
 	Rate,
 	RateReference,
 	Solution,
+	StreamError,
 	TransactionKind,
 	Truncation
 } from './tax-grid-output-types';
@@ -205,4 +206,8 @@ export function isSolution(value: unknown): value is Solution {
 
 export function isTruncation(value: unknown): value is Truncation {
 	return isRecord(value) && value.truncated === true;
+}
+
+export function isStreamError(value: unknown): value is StreamError {
+	return isRecord(value) && typeof value.error === 'string';
 }

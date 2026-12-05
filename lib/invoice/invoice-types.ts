@@ -1,21 +1,47 @@
-import type { Country, PartyType, TransportBy } from '../common/domain-types';
+import type { Country, PartyStatus, TransportBy } from '../common/domain-types';
 import type { Metadata } from '../common/metadata-types';
 import type { InferenceResult } from '../inference/inference-types';
 
 /** The extraction path requested of the parser; `auto`/`vision-auto` resolve to a concrete one. */
-export type InvoiceMode = 'auto' | 'bbox-text' | 'vision' | 'vision-transcribe' | 'vision-auto';
+export const INVOICE_MODES = [
+	'auto',
+	'bbox-text',
+	'vision',
+	'vision-transcribe',
+	'vision-auto'
+] as const;
+export type InvoiceMode = (typeof INVOICE_MODES)[number];
 
 /** The concrete path the parser took to turn the PDF into model input. */
-export type ExtractionMode = 'bbox-text' | 'vision' | 'vision-transcribe';
+export const EXTRACTION_MODES = ['bbox-text', 'vision', 'vision-transcribe'] as const;
+export type ExtractionMode = (typeof EXTRACTION_MODES)[number];
 
-/** One billed line, as printed on the invoice. */
-export interface LineItem {
+/** What a printed billed line is: a supply, or a prepayment/discount adjustment. */
+export type LineKind = 'supply' | 'prepayment' | 'discount';
+
+/** A billed good/service line, as printed; its `amount` is the taxable base (positive). */
+export interface SupplyLine {
+	kind: 'supply';
 	description: string;
-	quantity: number | null;
-	unit_price: number | null;
 	amount: number;
 	vat_rate: number | null;
+	quantity: number | null;
+	unit_price: number | null;
+	chargeability_date: string | null;
+	metadata: Metadata;
 }
+
+/** A prepayment or discount line (negative amount); it carries no quantity or unit price. */
+export interface AdjustmentLine {
+	kind: 'prepayment' | 'discount';
+	description: string;
+	amount: number;
+	vat_rate: number | null;
+	metadata: Metadata;
+}
+
+/** One printed line: exactly one variant, selected by its `kind`. */
+export type LineItem = SupplyLine | AdjustmentLine;
 
 /** The cross-border movement stated for a transaction. */
 export interface InvoiceTransport {
@@ -54,7 +80,7 @@ export interface InvoiceMetadata {
 
 /** A supplier or receiver read off the invoice. */
 export interface InvoiceParty {
-	type: PartyType | null;
+	type: PartyStatus | null;
 	vat_number: string;
 	country: Country | null;
 	metadata: Metadata;
@@ -81,6 +107,8 @@ export interface VatData {
 export interface Document {
 	invoice_number: string | null;
 	vendor_name: string;
+	supplier_address: string;
+	receiver_address: string;
 	issue_date: string | null;
 	due_date: string | null;
 	currency: string | null;

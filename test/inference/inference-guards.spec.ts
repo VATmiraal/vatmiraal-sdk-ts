@@ -4,7 +4,11 @@ import { isInferenceResult } from '../../lib/inference/inference-guards';
 const candidate = {
 	type: 'general_service',
 	transaction_types: ['service'],
-	properties: [{ type: 'rate', args: ['a', 1, true] }],
+	properties: [
+		{ type: 'rate', value: 'standard' },
+		{ type: 'power', value: 1 },
+		{ type: 'leased', value: true }
+	],
 	missing_properties: ['location'],
 	extra: [{ type: 'extra', args: [1] }],
 	invalid: [{ type: 'invalid' }],
@@ -50,11 +54,11 @@ describe(isInferenceResult.name, () => {
 	});
 
 	it('rejects on malformed nested properties', () => {
-		// analysis property: type must be a string, args must be primitives
-		expect(isInferenceResult(wrap({ ...candidate, properties: [{ type: 1, args: [] }] }))).toBe(
+		// object property: type must be a string, value must be a primitive
+		expect(isInferenceResult(wrap({ ...candidate, properties: [{ type: 1, value: 'x' }] }))).toBe(
 			false
 		);
-		expect(isInferenceResult(wrap({ ...candidate, properties: [{ type: 'p', args: [{}] }] }))).toBe(
+		expect(isInferenceResult(wrap({ ...candidate, properties: [{ type: 'p', value: {} }] }))).toBe(
 			false
 		);
 		// raw property: non-record, wrong type, or non-primitive args

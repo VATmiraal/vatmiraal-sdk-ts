@@ -3,9 +3,8 @@ import 'result-interface/vitest';
 import { result, error, isError } from 'result-interface';
 import type { Client } from '../../lib/client/types';
 import { ApiError } from '../../lib/client/api-error';
-import { analyzeTaxGrid } from '../../lib/analysis/analyze';
+import { analyzeTaxGrid, type DeterminationLine } from '../../lib/analysis/analyze';
 import type { ReqDetermination } from '../../lib/analysis/tax-grid-input-types';
-import type { Solution, Truncation } from '../../lib/analysis/tax-grid-output-types';
 
 const labels = { nl: 'n', fr: 'f', en: 'e' };
 const reference = {
@@ -46,10 +45,8 @@ function clientReturning(res: unknown): { client: Client; send: ReturnType<typeo
 	return { client: { options: { token: 't' }, routes: [], request: send }, send };
 }
 
-async function drain(
-	iterable: AsyncIterable<Solution | Truncation>
-): Promise<(Solution | Truncation)[]> {
-	const items: (Solution | Truncation)[] = [];
+async function drain(iterable: AsyncIterable<DeterminationLine>): Promise<DeterminationLine[]> {
+	const items: DeterminationLine[] = [];
 	for await (const item of iterable) {
 		items.push(item);
 	}
@@ -72,6 +69,16 @@ describe(analyzeTaxGrid.name, () => {
 		});
 	});
 
+	it('yields a leading registry-metadata line before the solutions', async () => {
+		const meta = { metadata: { supplier: { vat_id: 'BE1', party: { vat_id: 'BE1' } } } };
+		const body = `${JSON.stringify(meta)}\n${JSON.stringify(determined)}\n`;
+		const { client } = clientReturning(result(new Response(body)));
+		const out = await analyzeTaxGrid(client, request);
+		if (!isError(out)) {
+			expect(await drain(out.value)).toEqual([meta, determined]);
+		}
+	});
+
 	it('parses a final line without a trailing newline and skips unparseable or unrecognised lines', async () => {
 		const body = `garbage\n${JSON.stringify({ foo: 1 })}\n${JSON.stringify(determined)}`;
 		const { client } = clientReturning(result(new Response(body)));
@@ -81,14 +88,14 @@ describe(analyzeTaxGrid.name, () => {
 		}
 	});
 
-	it('throws while iterating on an engine-error line', async () => {
+	it('yields an engine-error line instead of throwing', async () => {
 		const { client } = clientReturning(
 			result(new Response(`${JSON.stringify({ error: 'boom' })}\n`))
 		);
 		const out = await analyzeTaxGrid(client, request);
 		expect(isError(out)).toBe(false);
 		if (!isError(out)) {
-			await expect(drain(out.value)).rejects.toThrow('boom');
+			expect(await drain(out.value)).toEqual([{ error: 'boom' }]);
 		}
 	});
 

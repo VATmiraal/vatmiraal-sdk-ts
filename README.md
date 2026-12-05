@@ -88,35 +88,60 @@ if (isError(res)) {
 
 ### Tax-grid analysis
 
-Analyse a transaction and receive the VAT grids, their justifications, and any warnings.
+Determine the VAT grids a transaction maps to. The service streams one solution per line, so the
+call resolves to an async iterable you consume as results arrive.
 
 ```ts
 import { analyzeTaxGrid } from '@vatmiraal/vatmiraal-sdk';
 
 const res = await analyzeTaxGrid(client, {
 	transaction: {
-		taxable_point: '2026-01-01',
-		type: 'service',
+		taxable_date: '2026-01-01',
 		taxable_amount: 100,
 		vat_amount: 21,
-		supplier: { type: 'company', country: 'belgium', properties: [] },
-		receiver: { type: 'company', country: 'france', properties: [] },
-		object: { type: 'general_service', properties: [] }
-	},
-	perspective: 'supplier'
+		supplier: { vat_id: 'BE0123', status: 'company', seat: 'belgium' },
+		receiver: { vat_id: 'FR0456', status: 'company', seat: 'france' },
+		object: { type: 'general_service', properties: [] },
+		operation: { kind: 'delivery', place: 'belgium' }
+	}
 });
+
+if (!isError(res)) {
+	for await (const line of res.value) {
+		if ('outcome' in line) {
+			// a Solution: 'determined' carries grids + justification, 'invalid' carries an error
+		} else if ('metadata' in line) {
+			// a RegistryMetadataLine: the Intervat/KBO data a party was resolved from
+		} else if ('error' in line) {
+			// a StreamError: the engine failed mid-stream (surfaced as data, never thrown)
+		} // else a Truncation marker ({ truncated: true }) when the time budget was hit
+	}
+}
 ```
 
-The result is a union on `status`: a `consistent` result carries the `grids`, an `inconsistent`
-one carries the `inconsistencies` that stopped the analysis. Both carry any `warnings`. Narrow on
-`status` to read the right fields:
+A party can be given field by field, by Intervat `code`, or resolved from its VAT id with
+`from_registry` (`'intervat'`, `'kbo'`, or `'both'`). Pass `mode: 'template'` to check VAT numbers
+by format only, or `include_invalid: true` to also stream rejected solutions.
+
+### Tax-grid audit
+
+Audit the grids a caller declared against what the engine determines. It streams one line per
+determination; each is `valid`, `missing_grids` (lawful but under-declared), or `invalid` (with the
+`mismatches`, `extra` grids, and grids still owed, or the determination `error`).
 
 ```ts
+import { auditTaxGrid } from '@vatmiraal/vatmiraal-sdk';
+
+const res = await auditTaxGrid(client, {
+	transaction,
+	grids: [{ grid: '00', amount: 100 }]
+});
+
 if (!isError(res)) {
-	if (res.value.status === 'consistent') {
-		res.value.grids; // the VAT grids the transaction maps to
-	} else {
-		res.value.inconsistencies; // why the analysis stopped
+	for await (const line of res.value) {
+		if ('outcome' in line) {
+			// an AuditSolution: line.outcome is 'valid' | 'missing_grids' | 'invalid'
+		}
 	}
 }
 ```
@@ -141,46 +166,72 @@ import { inferObject } from '@vatmiraal/vatmiraal-sdk';
 await inferObject(client, 'consulting services');
 ```
 
-### Schema
+### Invoice parsing
 
-Fetch the vocabularies the API validates against: transaction types, party types, transport
-methods, countries, object categories, and property specifications.
+Extract the VAT facts from a PDF invoice. `parseInvoice` reads it in one request;
+`parseInvoiceAsync` submits a job and polls until it finishes (use `submitInvoiceJob` /
+`getInvoiceJob` to drive the polling yourself).
 
 ```ts
-import { fetchSchema } from '@vatmiraal/vatmiraal-sdk';
+import { parseInvoice, parseInvoiceAsync } from '@vatmiraal/vatmiraal-sdk';
 
-const schema = await fetchSchema(client); // one call for the whole schema
+await parseInvoice(client, pdfBytes, { mode: 'auto' });
+await parseInvoiceAsync(client, pdfBytes); // for larger documents
 ```
 
-Individual endpoints (`fetchCountries`, `fetchCategories`, `fetchObjectProperties`, and the
-rest) are exported too when only part of the schema is needed.
+The result is a union on `status`: `valid` carries the extracted invoice, `validation_failed`
+carries the failed checks alongside the data read despite them.
+
+### Car deductability
+
+```ts
+import { computeCarDeductability, fetchCarDeductabilitySchema } from '@vatmiraal/vatmiraal-sdk';
+
+await computeCarDeductability(client, { regime, method: { kind: 'real', business_km: 15000 } });
+```
+
+### Vocabulary
+
+Fetch the vocabularies the API validates against — transaction types, countries, object records,
+and every enum — in one call. Individual endpoints (`fetchCountries`, `fetchCategories`,
+`fetchTransactionTypes`, and the rest) are exported too when only part is needed.
+
+```ts
+import { fetchVocabulary } from '@vatmiraal/vatmiraal-sdk';
+
+const vocabulary = await fetchVocabulary(client); // one call for the whole vocabulary
+```
 
 ## Validating a request
 
 The plain request types accept any values, so a request can be built freely. To catch invalid
-values before a request is sent, validate it against the schema. A validating factory returns
-either a branded, deeply-readonly `Safe` value or the list of failures, each with a dotted path
-to the offending field.
+values before a request is sent, validate it — **every request-bearing route has a safe factory**.
+A factory returns either a branded, deeply-readonly `Safe` value or the list of failures, each with
+a dotted path to the offending field, and each has a matching `isSafe*` type guard.
+
+The transaction-based factories (`determination`, `gridAudit`) check a request against the live
+vocabulary from `fetchVocabulary`:
 
 ```ts
-import { fetchSchema, taxGridAnalysisRequest, analyzeTaxGrid } from '@vatmiraal/vatmiraal-sdk';
+import { fetchVocabulary, determination, analyzeTaxGrid } from '@vatmiraal/vatmiraal-sdk';
 import { isError } from 'result-interface';
 
-const schema = await fetchSchema(client);
-if (isError(schema)) throw schema.error;
+const vocabulary = await fetchVocabulary(client);
+if (isError(vocabulary)) throw vocabulary.error;
 
-const checked = taxGridAnalysisRequest(request, schema.value);
+const checked = determination({ transaction }, vocabulary.value);
 if (isError(checked)) {
 	// checked.error is a ValidationError[], e.g.
-	// [{ path: 'transaction.supplier.country', message: 'must be a known country' }]
+	// [{ path: 'transaction.supplier.seat', message: 'must be a known country' }]
 } else {
-	await analyzeTaxGrid(client, checked.value); // checked.value is Safe<TaxGridAnalysisRequest>
+	await analyzeTaxGrid(client, checked.value); // checked.value is Safe<ReqDetermination>
 }
 ```
 
-The parts can be validated on their own with `transaction`, `party`, `analysisObject`, and
-`transport`, and each has a matching type guard (`isSafeTaxGridAnalysisRequest`, `isSafeParty`,
-and so on).
+The transaction's parts validate on their own too: `clientTransaction`, `party`, `clientObject`,
+`operation`, `transport`, and `deduction`. The other routes have their own factories:
+`carDeductability` (checked against the fetched car schemas), `vatValidation`, `inference`, and
+`parseInvoiceOptions`.
 
 ## Browser
 

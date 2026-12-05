@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { isError } from 'result-interface';
 import { party, isSafeParty } from '../../../lib/common/safe/party';
-import type { DirectParty, IntervatParty } from '../../../lib/analysis/tax-grid-input-types';
+import type {
+	DirectParty,
+	IntervatParty,
+	RegistryParty
+} from '../../../lib/analysis/tax-grid-input-types';
 import { VOCABULARY } from './fixtures';
 
 const fullDirect: DirectParty = {
@@ -20,6 +24,7 @@ const fullDirect: DirectParty = {
 	standing: 'active'
 };
 const intervat: IntervatParty = { code: 'AM', vat_id: 'BE1' };
+const registry: RegistryParty = { from_registry: 'intervat', vat_id: 'BE1' };
 
 describe(party.name, () => {
 	it('accepts a full direct party', () => {
@@ -31,8 +36,17 @@ describe(party.name, () => {
 	it('accepts an intervat party', () => {
 		expect(isError(party(intervat, VOCABULARY))).toBe(false);
 	});
+	it('accepts a registry party', () => {
+		expect(isError(party(registry, VOCABULARY))).toBe(false);
+	});
 	it('rejects an unknown intervat code', () => {
 		expect(isError(party({ code: 'nope', vat_id: '' }, VOCABULARY))).toBe(true);
+	});
+	it('rejects an unknown registry and a registry party without a vat_id', () => {
+		expect(isError(party({ from_registry: 'nope' as 'kbo', vat_id: 'BE1' }, VOCABULARY))).toBe(
+			true
+		);
+		expect(isError(party({ from_registry: 'kbo', vat_id: '' }, VOCABULARY))).toBe(true);
 	});
 	it('rejects each malformed direct field', () => {
 		expect(isError(party({ ...fullDirect, status: 'nope' }, VOCABULARY))).toBe(true);

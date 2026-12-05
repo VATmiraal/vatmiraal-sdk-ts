@@ -1,5 +1,6 @@
 import { error, result, type Result } from 'result-interface';
 import type { ClientParty, PartyExtras } from '../../analysis/tax-grid-input-types';
+import { REGISTRY_FROMS } from '../../analysis/tax-grid-input-types';
 import type { Vocabulary } from './vocabulary';
 import type { ValidationError } from './errors';
 import { asSafe, type DeepReadonly, type Safe } from './safe';
@@ -77,7 +78,7 @@ function validatePartyExtras(
 	}
 }
 
-/** Append a party's failures to `errors` under `path`, dispatching on its shape (direct or intervat). */
+/** Append a party's failures to `errors` under `path`, dispatching on its shape. */
 export function validateParty(
 	input: DeepReadonly<ClientParty>,
 	vocabulary: Vocabulary,
@@ -85,7 +86,18 @@ export function validateParty(
 	errors: ValidationError[]
 ): void {
 	const at = scoped(path);
-	if ('code' in input) {
+	if ('from_registry' in input) {
+		mustBeOneOf(
+			input.from_registry,
+			at('from_registry'),
+			REGISTRY_FROMS,
+			"'intervat', 'kbo', or 'both'",
+			errors
+		);
+		if (input.vat_id === '') {
+			errors.push({ path: at('vat_id'), message: 'a registry party requires a vat_id' });
+		}
+	} else if ('code' in input) {
 		mustBeOneOf(input.code, at('code'), vocabulary.intervatCodes, 'a known intervat code', errors);
 	} else {
 		if (input.status !== undefined) {

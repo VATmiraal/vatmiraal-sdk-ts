@@ -12,3 +12,5 @@ export {
 	fetchStandings,
 	fetchTransportBy
 } from './enums';
+export type { DeductionKindShape, ProportionRange } from './enums-types';
+export { isDeductionKindShape, isDeductionKindShapeArray, isProportionRange } from './enums-guards';

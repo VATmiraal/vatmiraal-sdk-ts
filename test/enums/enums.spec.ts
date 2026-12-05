@@ -83,7 +83,20 @@ describe(fetchQualifications.name, () => {
 });
 
 describe(fetchDeductionKinds.name, () => {
-	it('GETs /deduction-kind', () => expectFetchesStrings(fetchDeductionKinds, '/deduction-kind'));
+	it('GETs /deduction and returns the kind shapes', async () => {
+		const shapes = [
+			{ kind: 'full', proportion: null },
+			{ kind: 'partial', proportion: { min: 1, max: 99 } }
+		];
+		const { client, send } = clientReturning(result(new Response(JSON.stringify(shapes))));
+		expect(await fetchDeductionKinds(client)).toBeResult(shapes);
+		expect(send).toHaveBeenCalledWith('/deduction', undefined);
+	});
+
+	it('errors on an unexpected payload', async () => {
+		const { client } = clientReturning(result(new Response(JSON.stringify(['full']))));
+		expect(isError(await fetchDeductionKinds(client))).toBe(true);
+	});
 });
 
 describe(fetchIntervatCodes.name, () => {
