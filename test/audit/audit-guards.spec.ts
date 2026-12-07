@@ -38,7 +38,13 @@ describe(isGridMismatch.name, () => {
 describe(isAuditSolution.name, () => {
 	it('accepts each outcome with its payload', () => {
 		expect(
-			isAuditSolution({ variables: {}, outcome: 'valid', justification, obligations: [obligation] })
+			isAuditSolution({
+				variables: {},
+				outcome: 'valid',
+				form: 'form625',
+				justification,
+				obligations: [obligation]
+			})
 		).toBe(true);
 		expect(
 			isAuditSolution({ variables: {}, outcome: 'missing_grids', missing_grids: [grid] })
@@ -58,6 +64,7 @@ describe(isAuditSolution.name, () => {
 
 	it('rejects each malformed optional field', () => {
 		const base = { variables: {}, outcome: 'valid' };
+		expect(isAuditSolution({ ...base, form: 'form629' })).toBe(false);
 		expect(isAuditSolution({ ...base, justification: {} })).toBe(false);
 		expect(isAuditSolution({ ...base, obligations: [{}] })).toBe(false);
 		expect(isAuditSolution({ ...base, missing_grids: [{}] })).toBe(false);

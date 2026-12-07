@@ -6,8 +6,8 @@ import {
 	isJustification,
 	isObligation
 } from '../analysis/tax-grid-output-guards';
-import type { AuditOutcome, AuditSolution, GridMismatch } from './audit-types';
-import { AUDIT_OUTCOMES } from './audit-types';
+import type { AuditForm, AuditOutcome, AuditSolution, GridMismatch } from './audit-types';
+import { AUDIT_FORMS, AUDIT_OUTCOMES } from './audit-types';
 
 function isGridArray(value: unknown): value is Grid[] {
 	return Array.isArray(value) && value.every(isGrid);
@@ -29,6 +29,7 @@ export function isAuditSolution(value: unknown): value is AuditSolution {
 		isRecord(value) &&
 		AUDIT_OUTCOMES.includes(value.outcome as AuditOutcome) &&
 		isRecord(value.variables) &&
+		(value.form === undefined || AUDIT_FORMS.includes(value.form as AuditForm)) &&
 		(value.justification === undefined || isJustification(value.justification)) &&
 		(value.obligations === undefined ||
 			(Array.isArray(value.obligations) && value.obligations.every(isObligation))) &&

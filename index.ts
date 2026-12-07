@@ -2,6 +2,8 @@ export * from './lib/client';
 export * from './lib/common';
 export * from './lib/analysis';
 export * from './lib/audit';
+export * from './lib/ic-acquisition';
+export * from './lib/ic-acquisition-audit';
 export * from './lib/country';
 export * from './lib/enums';
 export * from './lib/object';

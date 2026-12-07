@@ -9,7 +9,7 @@ import { DETERMINATION_MODES } from '../analysis/tax-grid-input-types';
 import type { ReqGridAudit } from './audit-types';
 
 /** Append an audit request's failures to `errors`. */
-function validateGridAudit(
+export function validateGridAudit(
 	input: DeepReadonly<ReqGridAudit>,
 	vocabulary: Vocabulary,
 	errors: ValidationError[]

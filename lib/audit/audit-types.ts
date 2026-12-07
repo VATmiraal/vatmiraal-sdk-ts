@@ -19,6 +19,10 @@ export interface ReqGridAudit {
 export const AUDIT_OUTCOMES = ['valid', 'missing_grids', 'invalid'] as const;
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
 
+/** The Intervat form a matched determination maps to; only form 625 for a plain determination audit. */
+export const AUDIT_FORMS = ['form625'] as const;
+export type AuditForm = (typeof AUDIT_FORMS)[number];
+
 /** A declared grid whose amount does not match the determined one. */
 export interface GridMismatch {
 	grid: string;
@@ -35,6 +39,7 @@ export interface GridMismatch {
 export interface AuditSolution {
 	variables: Record<string, unknown>;
 	outcome: AuditOutcome;
+	form?: AuditForm;
 	justification?: Justification;
 	obligations?: Obligation[];
 	missing_grids?: Grid[];

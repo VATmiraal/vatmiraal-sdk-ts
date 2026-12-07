@@ -121,7 +121,9 @@ if (!isError(res)) {
 
 A party can be given field by field, by Intervat `code`, or resolved from its VAT id with
 `from_registry` (`'intervat'`, `'kbo'`, or `'both'`). Pass `mode: 'template'` to check VAT numbers
-by format only, or `include_invalid: true` to also stream rejected solutions.
+by format only, or `include_invalid: true` to also stream rejected solutions. Each solution's
+`variables` holds the values its freed fields took; monetary ones (`taxable_amount`, `vat_amount`)
+are reported in euros.
 
 ### Tax-grid audit
 
@@ -141,6 +143,49 @@ if (!isError(res)) {
 	for await (const line of res.value) {
 		if ('outcome' in line) {
 			// an AuditSolution: line.outcome is 'valid' | 'missing_grids' | 'invalid'
+		}
+	}
+}
+```
+
+### Intra-community acquisition
+
+Decide the intra-community acquisition a transaction triggers. It streams one solution per line:
+`ic_acquisition` (with the `form`, `grids`, `justification`, and `obligations`), `no_ic_acquisition`
+(with the `reasons` there is none), or `invalid` (with an `error`).
+
+```ts
+import { analyzeIcAcquisition } from '@vatmiraal/vatmiraal-sdk';
+
+const res = await analyzeIcAcquisition(client, { transaction });
+
+if (!isError(res)) {
+	for await (const line of res.value) {
+		if ('outcome' in line) {
+			// an IcAcquisitionSolution: 'ic_acquisition' | 'no_ic_acquisition' | 'invalid'
+		}
+	}
+}
+```
+
+### Intra-community acquisition audit
+
+Audit the grids a caller declared against the intra-community acquisition. It streams one line per
+acquisition; each is `valid`, `missing_grids`, `invalid` (with the `mismatches`, `extra` grids, and
+grids still owed, or the determination `error`), or `no_ic_acquisition` (with the `reasons`).
+
+```ts
+import { auditIcAcquisition } from '@vatmiraal/vatmiraal-sdk';
+
+const res = await auditIcAcquisition(client, {
+	transaction,
+	grids: [{ grid: '81', amount: 100 }]
+});
+
+if (!isError(res)) {
+	for await (const line of res.value) {
+		if ('outcome' in line) {
+			// an IcAuditSolution: 'valid' | 'missing_grids' | 'invalid' | 'no_ic_acquisition'
 		}
 	}
 }
@@ -209,8 +254,8 @@ values before a request is sent, validate it — **every request-bearing route h
 A factory returns either a branded, deeply-readonly `Safe` value or the list of failures, each with
 a dotted path to the offending field, and each has a matching `isSafe*` type guard.
 
-The transaction-based factories (`determination`, `gridAudit`) check a request against the live
-vocabulary from `fetchVocabulary`:
+The transaction-based factories (`determination`, `gridAudit`, `icAcquisition`,
+`icAcquisitionAudit`) check a request against the live vocabulary from `fetchVocabulary`:
 
 ```ts
 import { fetchVocabulary, determination, analyzeTaxGrid } from '@vatmiraal/vatmiraal-sdk';

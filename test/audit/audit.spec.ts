@@ -5,7 +5,13 @@ import type { Client } from '../../lib/client/types';
 import { auditTaxGrid, type AuditLine } from '../../lib/audit/audit';
 import type { ReqGridAudit } from '../../lib/audit/audit-types';
 
-const solution = { variables: {}, outcome: 'valid', justification: undefined, obligations: [] };
+const solution = {
+	variables: {},
+	outcome: 'valid',
+	form: 'form625',
+	justification: undefined,
+	obligations: []
+};
 const request: ReqGridAudit = {
 	transaction: {
 		supplier: { vat_id: 'BE1' },
@@ -41,7 +47,7 @@ describe(auditTaxGrid.name, () => {
 		if (!isError(out)) {
 			expect(await drain(out.value)).toEqual([meta, solution, { truncated: true }]);
 		}
-		expect(send).toHaveBeenCalledWith('/tax-grid-audit', {
+		expect(send).toHaveBeenCalledWith('/tax-grid-analysis/audit', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
 			body: JSON.stringify(request)

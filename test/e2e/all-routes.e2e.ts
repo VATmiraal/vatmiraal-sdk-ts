@@ -28,6 +28,8 @@ import {
 	fetchTransactionTypes,
 	analyzeTaxGrid,
 	auditTaxGrid,
+	analyzeIcAcquisition,
+	auditIcAcquisition,
 	inferObject,
 	parseInvoiceAsync,
 	validateVat,
@@ -139,6 +141,31 @@ describe('SDK against the live backend', () => {
 		const stream = await ok(
 			'auditTaxGrid',
 			auditTaxGrid(client, { transaction, grids: [{ grid: '00', amount: 100 }] })
+		);
+		let count = 0;
+		for await (const _line of stream) {
+			count += 1;
+			if (count > 100) {
+				break;
+			}
+		}
+	});
+
+	it('streams an IC acquisition into solutions', async () => {
+		const stream = await ok('analyzeIcAcquisition', analyzeIcAcquisition(client, { transaction }));
+		let count = 0;
+		for await (const _solution of stream) {
+			count += 1;
+			if (count > 100) {
+				break;
+			}
+		}
+	});
+
+	it('streams an IC-acquisition audit of declared grids', async () => {
+		const stream = await ok(
+			'auditIcAcquisition',
+			auditIcAcquisition(client, { transaction, grids: [{ grid: '81', amount: 100 }] })
 		);
 		let count = 0;
 		for await (const _line of stream) {

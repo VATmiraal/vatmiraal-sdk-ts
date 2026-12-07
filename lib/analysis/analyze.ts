@@ -2,38 +2,15 @@ import type { SafePromise } from 'result-interface';
 import type { Client } from '../client/types';
 import { streamNdjson } from '../client/ndjson';
 import type { ReqDetermination } from './tax-grid-input-types';
-import type { Solution, StreamError, Truncation } from './tax-grid-output-types';
-import { isSolution, isStreamError, isTruncation } from './tax-grid-output-guards';
-import type { RegistryMetadataLine } from './registry-metadata-types';
-import { isRegistryMetadataLine } from './registry-metadata-guards';
+import type { Solution } from './tax-grid-output-types';
+import { isSolution } from './tax-grid-output-guards';
+import { parseSolutionLine, type StreamMarker } from './stream';
 
-export type DeterminationLine = Solution | RegistryMetadataLine | Truncation | StreamError;
+export type DeterminationLine = Solution | StreamMarker;
 
 const PATH = '/tax-grid-analysis';
 
-/** Parse one NDJSON line into a solution, the registry line, the truncation marker, or an engine
- * error, skipping anything unparseable or unrecognised. */
-function parseNdJsonLine(line: string): DeterminationLine | undefined {
-	let value: unknown;
-	try {
-		value = JSON.parse(line);
-	} catch {
-		return undefined;
-	}
-	if (isSolution(value)) {
-		return value;
-	}
-	if (isTruncation(value)) {
-		return value;
-	}
-	if (isRegistryMetadataLine(value)) {
-		return value;
-	}
-	if (isStreamError(value)) {
-		return value;
-	}
-	return undefined;
-}
+const parseLine = parseSolutionLine(isSolution);
 
 /**
  * Determine the tax grids for a transaction. Resolves to an async iterable that yields one
@@ -47,5 +24,5 @@ export function analyzeTaxGrid(
 	client: Client,
 	request: ReqDetermination
 ): SafePromise<AsyncIterable<DeterminationLine>, Error> {
-	return streamNdjson(client, PATH, request, parseNdJsonLine);
+	return streamNdjson(client, PATH, request, parseLine);
 }
