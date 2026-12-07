@@ -30,6 +30,10 @@ import {
 	auditTaxGrid,
 	analyzeIcAcquisition,
 	auditIcAcquisition,
+	isSolution,
+	isAuditSolution,
+	isIcAcquisitionSolution,
+	isIcAuditSolution,
 	inferObject,
 	parseInvoiceAsync,
 	validateVat,
@@ -65,15 +69,79 @@ async function ok<T>(label: string, promise: SafePromise<T, Error>): Promise<T> 
 	return res.value;
 }
 
-// A laptop carries no required properties in the KB, so a minimal object is valid.
+// Drain a stream into an array, bounded so a large determination cannot run away.
+async function collect<T>(iterable: AsyncIterable<T>, max = 200): Promise<T[]> {
+	const items: T[] = [];
+	for await (const item of iterable) {
+		items.push(item);
+		if (items.length >= max) {
+			break;
+		}
+	}
+	return items;
+}
+
+// A complete, determinable domestic delivery. The streaming tests run it in template mode so the
+// engine grounds the parties offline instead of resolving fake VAT ids against the live registry.
 const transaction: ClientTransaction = {
 	taxable_date: '2026-03-29',
-	taxable_amount: 100,
-	vat_amount: 21,
-	supplier: { vat_id: 'BE0123', status: 'company', seat: 'belgium' },
-	receiver: { vat_id: 'FR0456', status: 'company', seat: 'france' },
+	taxable_amount: 1000,
+	vat_amount: 210,
+	supplier: {
+		vat_id: 'BE0417497106',
+		status: 'company',
+		seat: 'belgium',
+		filing: 'periodic',
+		deduction: { kind: 'full' },
+		regime: 'none',
+		standing: 'active'
+	},
+	receiver: {
+		vat_id: 'BE0456789012',
+		status: 'company',
+		seat: 'belgium',
+		filing: 'periodic',
+		deduction: { kind: 'full' },
+		regime: 'none',
+		standing: 'active'
+	},
+	declarant: 'supplier',
 	object: { type: 'laptop', properties: [] },
-	operation: { kind: 'delivery', place: 'belgium' }
+	operation: { kind: 'delivery', place: 'belgium' },
+	document_kind: 'invoice',
+	private_use: 0,
+	transport: { by: 'none' }
+};
+
+// A cross-border DE→BE acquisition, to exercise the intra-community routes.
+const icTransaction: ClientTransaction = {
+	taxable_date: '2026-03-29',
+	taxable_amount: 1000,
+	vat_amount: 0,
+	supplier: {
+		vat_id: 'DE123456789',
+		status: 'company',
+		seat: 'germany',
+		filing: 'periodic',
+		deduction: { kind: 'full' },
+		regime: 'none',
+		standing: 'active'
+	},
+	receiver: {
+		vat_id: 'BE0417497106',
+		status: 'company',
+		seat: 'belgium',
+		filing: 'periodic',
+		deduction: { kind: 'full' },
+		regime: 'none',
+		standing: 'active'
+	},
+	declarant: 'receiver',
+	object: { type: 'laptop', properties: [] },
+	operation: { kind: 'delivery_transport', from: 'germany', to: 'belgium' },
+	document_kind: 'invoice',
+	private_use: 0,
+	transport: { by: 'by_seller' }
 };
 
 describe('SDK against the live backend', () => {
@@ -120,15 +188,13 @@ describe('SDK against the live backend', () => {
 		expect(kinds.length).toBeGreaterThan(0);
 	});
 
-	it('streams a determination into solutions', async () => {
-		const stream = await ok('analyzeTaxGrid', analyzeTaxGrid(client, { transaction }));
-		let count = 0;
-		for await (const _solution of stream) {
-			count += 1;
-			if (count > 100) {
-				break;
-			}
-		}
+	it('streams a determination into well-formed solutions', async () => {
+		const stream = await ok(
+			'analyzeTaxGrid',
+			analyzeTaxGrid(client, { mode: 'template', transaction })
+		);
+		const lines = await collect(stream);
+		expect(lines.some(isSolution)).toBe(true);
 	});
 
 	it('validates a request against the live vocabulary with the safe factory', async () => {
@@ -137,43 +203,46 @@ describe('SDK against the live backend', () => {
 		expect(isError(safe)).toBe(false);
 	});
 
-	it('streams an audit of declared grids', async () => {
+	it('streams an audit of declared grids into well-formed solutions', async () => {
 		const stream = await ok(
 			'auditTaxGrid',
-			auditTaxGrid(client, { transaction, grids: [{ grid: '00', amount: 100 }] })
+			auditTaxGrid(client, {
+				mode: 'template',
+				transaction,
+				grids: [
+					{ grid: '03', amount: 1000 },
+					{ grid: '54', amount: 210 }
+				]
+			})
 		);
-		let count = 0;
-		for await (const _line of stream) {
-			count += 1;
-			if (count > 100) {
-				break;
-			}
-		}
+		const lines = await collect(stream);
+		expect(lines.some(isAuditSolution)).toBe(true);
 	});
 
-	it('streams an IC acquisition into solutions', async () => {
-		const stream = await ok('analyzeIcAcquisition', analyzeIcAcquisition(client, { transaction }));
-		let count = 0;
-		for await (const _solution of stream) {
-			count += 1;
-			if (count > 100) {
-				break;
-			}
-		}
+	it('streams an IC acquisition into well-formed solutions', async () => {
+		const stream = await ok(
+			'analyzeIcAcquisition',
+			analyzeIcAcquisition(client, { mode: 'template', transaction: icTransaction })
+		);
+		const lines = await collect(stream);
+		expect(lines.some(isIcAcquisitionSolution)).toBe(true);
 	});
 
-	it('streams an IC-acquisition audit of declared grids', async () => {
+	it('streams an IC-acquisition audit of declared grids into well-formed solutions', async () => {
 		const stream = await ok(
 			'auditIcAcquisition',
-			auditIcAcquisition(client, { transaction, grids: [{ grid: '81', amount: 100 }] })
+			auditIcAcquisition(client, {
+				mode: 'template',
+				transaction: icTransaction,
+				grids: [
+					{ grid: '86', amount: 1000 },
+					{ grid: '55', amount: 210 },
+					{ grid: '59', amount: 210 }
+				]
+			})
 		);
-		let count = 0;
-		for await (const _line of stream) {
-			count += 1;
-			if (count > 100) {
-				break;
-			}
-		}
+		const lines = await collect(stream);
+		expect(lines.some(isIcAuditSolution)).toBe(true);
 	});
 
 	it('infers an object from a description', async () => {
